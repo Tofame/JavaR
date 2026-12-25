@@ -3,8 +3,8 @@ package com.javar.appearance;
 import java.awt.Color;
 
 /**
- * Tibia-style 5-channel outfit color configuration referencing {@link TibiaColorPalette} indices.
- * {@link TibiaColorPalette#ORIGINAL} (-1) preserves the source sprite's native colors.
+ * 5-channel outfit color configuration referencing {@link OutfitColorPalette} indices.
+ * {@link OutfitColorPalette#ORIGINAL} (-1) preserves the source sprite's native colors.
  */
 public record OutfitColors(
         int skinIndex,
@@ -15,31 +15,31 @@ public record OutfitColors(
 ) {
 
     public static final OutfitColors DEFAULT = new OutfitColors(
-            TibiaColorPalette.ORIGINAL, // natural body sprite
-            78,                         // rich chestnut hair
-            68,                         // royal blue primary cloth
-            97,                         // dark leather legs
-            41                          // crimson/gold trim detail
+            OutfitColorPalette.ORIGINAL, // natural body sprite
+            78,                          // rich chestnut hair
+            68,                          // royal blue primary cloth
+            97,                          // dark leather legs
+            41                           // crimson/gold trim detail
     );
 
     public Color skinColor() {
-        return TibiaColorPalette.get(skinIndex);
+        return OutfitColorPalette.get(skinIndex);
     }
 
     public Color headColor() {
-        return TibiaColorPalette.get(headIndex);
+        return OutfitColorPalette.get(headIndex);
     }
 
     public Color primaryColor() {
-        return TibiaColorPalette.get(primaryIndex);
+        return OutfitColorPalette.get(primaryIndex);
     }
 
     public Color secondaryColor() {
-        return TibiaColorPalette.get(secondaryIndex);
+        return OutfitColorPalette.get(secondaryIndex);
     }
 
     public Color detailColor() {
-        return TibiaColorPalette.get(detailIndex);
+        return OutfitColorPalette.get(detailIndex);
     }
 
     public OutfitColors withSkin(int index) {

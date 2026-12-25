@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Composites layered, Tibia-masked paperdoll sprite sheets with per-direction depth ordering
+ * Composites layered, color-masked paperdoll sprite sheets with per-direction depth ordering
  * and an LRU cache so zero pixel blending occurs during per-frame rendering.
  */
 public final class PaperdollCompositor {

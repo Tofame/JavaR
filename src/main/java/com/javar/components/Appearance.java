@@ -5,7 +5,7 @@ import com.javar.appearance.OutfitColors;
 import java.awt.image.BufferedImage;
 
 /**
- * Tibia-style layered outfit configuration + cached composited paperdoll sprite sheet.
+ * Layered outfit configuration + cached composited paperdoll sprite sheet.
  */
 public final class Appearance {
 

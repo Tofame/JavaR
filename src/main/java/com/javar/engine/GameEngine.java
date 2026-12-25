@@ -2,7 +2,7 @@ package com.javar.engine;
 
 import com.javar.appearance.Direction;
 import com.javar.appearance.OutfitColors;
-import com.javar.appearance.TibiaColorPalette;
+import com.javar.appearance.OutfitColorPalette;
 import com.javar.components.Appearance;
 import com.javar.components.CharacterClass;
 import com.javar.components.Equipment;
@@ -399,7 +399,7 @@ public final class GameEngine implements Runnable {
                 }
             }
 
-            // Check direct click on any of the 133 Tibia palette swatches
+            // Check direct click on any of the 133 palette swatches
             for (int idx = 0; idx < UiLayout.CREATOR_PALETTE_CELLS.length; idx++) {
                 if (UiLayout.CREATOR_PALETTE_CELLS[idx].contains(click)) {
                     if (session.creatorRow < 4 || session.creatorRow > 8) {
@@ -436,7 +436,7 @@ public final class GameEngine implements Runnable {
             audio.playSfx(SoundId.SFX_CURSOR);
         }
 
-        int step = input.isHeld(KeyEvent.VK_SHIFT) ? TibiaColorPalette.COLS : 1;
+        int step = input.isHeld(KeyEvent.VK_SHIFT) ? OutfitColorPalette.COLS : 1;
         if (input.consumePressed(KeyEvent.VK_A) || input.consumePressed(KeyEvent.VK_LEFT)) {
             adjustCreatorRow(-step);
             audio.playSfx(SoundId.SFX_CURSOR);
@@ -489,11 +489,11 @@ public final class GameEngine implements Runnable {
     private void resetCreatorColorRow() {
         OutfitColors c = draftAppearance.colors;
         switch (session.creatorRow) {
-            case 4 -> draftAppearance.colors = c.withSkin(TibiaColorPalette.ORIGINAL);
-            case 5 -> draftAppearance.colors = c.withHead(TibiaColorPalette.ORIGINAL);
-            case 6 -> draftAppearance.colors = c.withPrimary(TibiaColorPalette.ORIGINAL);
-            case 7 -> draftAppearance.colors = c.withSecondary(TibiaColorPalette.ORIGINAL);
-            case 8 -> draftAppearance.colors = c.withDetail(TibiaColorPalette.ORIGINAL);
+            case 4 -> draftAppearance.colors = c.withSkin(OutfitColorPalette.ORIGINAL);
+            case 5 -> draftAppearance.colors = c.withHead(OutfitColorPalette.ORIGINAL);
+            case 6 -> draftAppearance.colors = c.withPrimary(OutfitColorPalette.ORIGINAL);
+            case 7 -> draftAppearance.colors = c.withSecondary(OutfitColorPalette.ORIGINAL);
+            case 8 -> draftAppearance.colors = c.withDetail(OutfitColorPalette.ORIGINAL);
             default -> {
             }
         }
@@ -506,19 +506,19 @@ public final class GameEngine implements Runnable {
         draftAppearance.clothIndex = rng.nextInt(Math.max(1, assets.clothParts().size()));
         draftAppearance.legsIndex = rng.nextInt(Math.max(1, assets.legsParts().size()));
         draftAppearance.colors = new OutfitColors(
-                TibiaColorPalette.ORIGINAL,
-                rng.nextInt(TibiaColorPalette.SIZE),
-                rng.nextInt(TibiaColorPalette.SIZE),
-                rng.nextInt(TibiaColorPalette.SIZE),
-                rng.nextInt(TibiaColorPalette.SIZE)
+                OutfitColorPalette.ORIGINAL,
+                rng.nextInt(OutfitColorPalette.SIZE),
+                rng.nextInt(OutfitColorPalette.SIZE),
+                rng.nextInt(OutfitColorPalette.SIZE),
+                rng.nextInt(OutfitColorPalette.SIZE)
         );
     }
 
     private static int stepColor(int current, int delta) {
-        if (current == TibiaColorPalette.ORIGINAL) {
-            return delta > 0 ? 0 : TibiaColorPalette.SIZE - 1;
+        if (current == OutfitColorPalette.ORIGINAL) {
+            return delta > 0 ? 0 : OutfitColorPalette.SIZE - 1;
         }
-        return TibiaColorPalette.wrapPaletteIndex(current + delta);
+        return OutfitColorPalette.wrapPaletteIndex(current + delta);
     }
 
     private void handleClassSelectionInput() {

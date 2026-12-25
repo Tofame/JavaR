@@ -10,7 +10,7 @@
     <packaging>jar</packaging>
 
     <name>JavaR</name>
-    <description>Data-oriented ECS 2D RPG engine in Java with Tibia-style masked paperdoll rendering</description>
+    <description>Data-oriented ECS 2D RPG engine in Java with color-masked paperdoll rendering</description>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

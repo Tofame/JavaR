@@ -6,3 +6,4 @@ bin/
 .idea/workspace.xml
 .idea/shelf/
 *.iml
+/.idea

@@ -4,7 +4,7 @@ import com.javar.appearance.Direction;
 import com.javar.appearance.OutfitColors;
 import com.javar.appearance.PaperdollCompositor;
 import com.javar.appearance.PaperdollSpec;
-import com.javar.appearance.TibiaColorPalette;
+import com.javar.appearance.OutfitColorPalette;
 import com.javar.components.Appearance;
 import com.javar.components.CharacterClass;
 import com.javar.components.Equipment;
@@ -49,7 +49,7 @@ public final class ScreenRenderer {
 
         int cx = GameConfig.SCREEN_WIDTH / 2;
         UiStyle.drawCenteredShadowText(g, "JavaR", cx, 210, assets.titleFont().deriveFont(Font.BOLD, 88f), UiStyle.ACCENT_GOLD);
-        UiStyle.drawCenteredShadowText(g, "ECS RPG Engine  •  Tibia-Style Masked Paperdoll System", cx, 260, SUB_FONT, UiStyle.TEXT_PRIMARY);
+        UiStyle.drawCenteredShadowText(g, "ECS RPG Engine  •  Color-Masked Paperdoll System", cx, 260, SUB_FONT, UiStyle.TEXT_PRIMARY);
 
         String[] options = {"NEW ADVENTURE (Character Creator)", "QUICK START (Default Hero)", "EXIT GAME"};
         UiStyle.drawPanel(g, cx - 230, 340, 460, 224, UiStyle.BORDER_GOLD);
@@ -82,7 +82,7 @@ public final class ScreenRenderer {
         int mx = input.mouseX();
         int my = input.mouseY();
         UiStyle.drawCenteredShadowText(g, "CHARACTER CREATOR", cx, 58, assets.titleFont().deriveFont(Font.BOLD, 42f), UiStyle.ACCENT_GOLD);
-        UiStyle.drawCenteredShadowText(g, "Click rows to cycle parts • Click any of the 133 Tibia swatches to paint the selected channel", cx, 90, BODY_FONT, UiStyle.TEXT_MUTED);
+        UiStyle.drawCenteredShadowText(g, "Click rows to cycle parts • Click any of the 133 palette swatches to paint the selected channel", cx, 90, BODY_FONT, UiStyle.TEXT_MUTED);
 
         // Left panel
         int lx = 48;
@@ -130,7 +130,7 @@ public final class ScreenRenderer {
                     case 7 -> colors.secondaryIndex();
                     default -> colors.detailIndex();
                 };
-                Color swatch = TibiaColorPalette.get(idx);
+                Color swatch = OutfitColorPalette.get(idx);
                 int swX = rect.x + rect.width - 58;
                 int swY = rect.y + 5;
                 g.setColor(swatch != null ? swatch : UiStyle.PANEL_BG_LIGHT);
@@ -140,9 +140,9 @@ public final class ScreenRenderer {
             }
         }
 
-        // Tibia 133-color clickable palette grid
+        // 133-color clickable palette grid
         g.setFont(SMALL_FONT);
-        UiStyle.drawShadowText(g, "Tibia 133-Color Palette — Click any swatch to paint active channel:", 76, 496, UiStyle.ACCENT_GOLD);
+        UiStyle.drawShadowText(g, "133-Color Outfit Palette — Click any swatch to paint active channel:", 76, 496, UiStyle.ACCENT_GOLD);
 
         int activePaletteIdx = switch (session.creatorRow) {
             case 4 -> colors.skinIndex();
@@ -153,9 +153,9 @@ public final class ScreenRenderer {
             default -> -2;
         };
 
-        for (int idx = 0; idx < TibiaColorPalette.SIZE; idx++) {
+        for (int idx = 0; idx < OutfitColorPalette.SIZE; idx++) {
             Rectangle cell = UiLayout.CREATOR_PALETTE_CELLS[idx];
-            g.setColor(TibiaColorPalette.get(idx));
+            g.setColor(OutfitColorPalette.get(idx));
             g.fillRect(cell.x, cell.y, cell.width, cell.height);
             if (idx == activePaletteIdx || cell.contains(mx, my)) {
                 g.setColor(Color.WHITE);
@@ -387,6 +387,6 @@ public final class ScreenRenderer {
     }
 
     private static String colorLabel(int index) {
-        return index == TibiaColorPalette.ORIGINAL ? "Original" : "Palette #" + index;
+        return index == OutfitColorPalette.ORIGINAL ? "Original" : "Palette #" + index;
     }
 }

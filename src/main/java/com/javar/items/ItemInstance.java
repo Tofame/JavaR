@@ -1,6 +1,6 @@
 package com.javar.items;
 
-import com.javar.appearance.TibiaColorPalette;
+import com.javar.appearance.OutfitColorPalette;
 
 /**
  * Concrete item stack in an inventory or equipped slot, with optional custom dye color.
@@ -18,11 +18,11 @@ public final class ItemInstance {
     }
 
     public ItemInstance(ItemDefinition definition) {
-        this(definition, 1, TibiaColorPalette.ORIGINAL);
+        this(definition, 1, OutfitColorPalette.ORIGINAL);
     }
 
     public ItemInstance(ItemDefinition definition, int quantity) {
-        this(definition, quantity, TibiaColorPalette.ORIGINAL);
+        this(definition, quantity, OutfitColorPalette.ORIGINAL);
     }
 
     public ItemDefinition definition() {

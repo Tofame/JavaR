@@ -1,6 +1,6 @@
 package com.javar.render;
 
-import com.javar.appearance.TibiaColorPalette;
+import com.javar.appearance.OutfitColorPalette;
 import com.javar.engine.GameConfig;
 
 import java.awt.Rectangle;
@@ -15,7 +15,7 @@ public final class UiLayout {
 
     // Character creator rows (0..8 = styles + 5 color channels)
     public static final Rectangle[] CREATOR_ROWS = new Rectangle[9];
-    public static final Rectangle[] CREATOR_PALETTE_CELLS = new Rectangle[TibiaColorPalette.SIZE];
+    public static final Rectangle[] CREATOR_PALETTE_CELLS = new Rectangle[OutfitColorPalette.SIZE];
     public static final Rectangle CREATOR_BTN_CONTINUE = new Rectangle(788, 728, 220, 48);
     public static final Rectangle CREATOR_BTN_BACK = new Rectangle(1022, 728, 174, 48);
     public static final Rectangle CREATOR_BTN_ROT_LEFT = new Rectangle(788, 560, 128, 40);
@@ -64,9 +64,9 @@ public final class UiLayout {
         int palY = 508;
         int cellW = 32;
         int cellH = 26;
-        for (int r = 0; r < TibiaColorPalette.ROWS; r++) {
-            for (int c = 0; c < TibiaColorPalette.COLS; c++) {
-                CREATOR_PALETTE_CELLS[r * TibiaColorPalette.COLS + c] =
+        for (int r = 0; r < OutfitColorPalette.ROWS; r++) {
+            for (int c = 0; c < OutfitColorPalette.COLS; c++) {
+                CREATOR_PALETTE_CELLS[r * OutfitColorPalette.COLS + c] =
                         new Rectangle(palX + c * cellW, palY + r * cellH, cellW - 2, cellH - 2);
             }
         }

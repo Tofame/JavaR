@@ -5,7 +5,7 @@ import com.javar.appearance.DirectionalDepth;
 import com.javar.appearance.OutfitColors;
 import com.javar.appearance.PaperdollLayer;
 import com.javar.appearance.PaperdollSpec;
-import com.javar.appearance.TibiaColorPalette;
+import com.javar.appearance.OutfitColorPalette;
 import com.javar.components.Appearance;
 import com.javar.components.ConditionInstance;
 import com.javar.components.ConditionSet;
@@ -103,7 +103,7 @@ public final class EntitySpawners {
     }
 
     /**
-     * Builds the Tibia-masked {@link PaperdollSpec} combining base outfit + all equipped paperdoll items.
+     * Builds the color-masked {@link PaperdollSpec} combining base outfit + all equipped paperdoll items.
      */
     public static PaperdollSpec buildPaperdollSpec(Appearance appearance, Equipment equipment, AssetManager assets, int scale) {
         List<String> bodies = assets.bodyParts();
@@ -144,8 +144,8 @@ public final class EntitySpawners {
                 if (def.paperdollPath() == null || def.paperdollPath().isBlank()) {
                     continue;
                 }
-                Color primaryTint = item.dyeColorIndex() != TibiaColorPalette.ORIGINAL
-                        ? TibiaColorPalette.get(item.dyeColorIndex())
+                Color primaryTint = item.dyeColorIndex() != OutfitColorPalette.ORIGINAL
+                        ? OutfitColorPalette.get(item.dyeColorIndex())
                         : (def.slot() == com.javar.items.EquipmentSlot.BODY ? colors.primaryColor() : null);
                 Color accentTint = def.slot() == com.javar.items.EquipmentSlot.BODY ? colors.detailColor() : null;
 

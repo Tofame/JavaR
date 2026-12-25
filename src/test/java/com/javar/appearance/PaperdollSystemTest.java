@@ -13,16 +13,16 @@ import static org.junit.jupiter.api.Assertions.*;
 class PaperdollSystemTest {
 
     @Test
-    void tibiaPaletteContainsAll133ValidColors() {
-        assertEquals(133, TibiaColorPalette.SIZE);
-        assertNull(TibiaColorPalette.get(TibiaColorPalette.ORIGINAL));
-        for (int i = 0; i < TibiaColorPalette.SIZE; i++) {
-            assertNotNull(TibiaColorPalette.get(i));
+    void outfitPaletteContainsAll133ValidColors() {
+        assertEquals(133, OutfitColorPalette.SIZE);
+        assertNull(OutfitColorPalette.get(OutfitColorPalette.ORIGINAL));
+        for (int i = 0; i < OutfitColorPalette.SIZE; i++) {
+            assertNotNull(OutfitColorPalette.get(i));
         }
     }
 
     @Test
-    void explicitFourChannelMaskRecolorsAllFourTibiaChannels() {
+    void explicitFourChannelMaskRecolorsAllFourChannels() {
         BufferedImage base = new BufferedImage(4, 1, BufferedImage.TYPE_INT_ARGB);
         BufferedImage mask = new BufferedImage(4, 1, BufferedImage.TYPE_INT_ARGB);
         for (int x = 0; x < 4; x++) {
@@ -34,7 +34,7 @@ class PaperdollSystemTest {
         mask.setRGB(2, 0, new Color(0, 255, 0).getRGB());   // Green -> Secondary
         mask.setRGB(3, 0, new Color(0, 0, 255).getRGB());   // Blue -> Detail
 
-        OutfitColors colors = new OutfitColors(TibiaColorPalette.ORIGINAL, 20, 40, 60, 80);
+        OutfitColors colors = new OutfitColors(OutfitColorPalette.ORIGINAL, 20, 40, 60, 80);
         BufferedImage out = SpriteMaskProcessor.applyExplicitMask(base, mask, colors);
 
         assertEquals(colors.headColor().getRGB(), out.getRGB(0, 0));

@@ -4,8 +4,7 @@ import java.awt.Color;
 import java.awt.image.BufferedImage;
 
 /**
- * Pixel-level color masking and luminance-preserving recoloring engine inspired by Tibia's
- * 4-channel outfit mask pipeline.
+ * Pixel-level 4-channel color masking and luminance-preserving recoloring engine.
  *
  * <p>Supports two modes:
  * <ol>
@@ -23,7 +22,7 @@ public final class SpriteMaskProcessor {
     }
 
     /**
-     * Applies a classic Tibia 4-channel mask image onto a base sprite.
+     * Applies an explicit 4-channel RGBA mask image onto a base sprite.
      */
     public static BufferedImage applyExplicitMask(BufferedImage base, BufferedImage mask, OutfitColors colors) {
         int width = base.getWidth();

@@ -33,7 +33,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Renders the culled tile map, Y-sorted ECS entities (including Tibia-masked paperdolls),
+ * Renders the culled tile map, Y-sorted ECS entities (including color-masked paperdolls),
  * layered visual effects, overhead bars, and floating combat text.
  */
 public final class WorldRenderer {
