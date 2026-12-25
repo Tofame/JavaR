@@ -17,6 +17,7 @@ import com.javar.engine.GameSettings;
 import com.javar.engine.InputState;
 import com.javar.engine.SessionState;
 import com.javar.items.EquipmentSlot;
+import com.javar.items.ItemDefinition;
 import com.javar.items.ItemInstance;
 import com.javar.systems.EntitySpawners;
 
@@ -254,77 +255,159 @@ public final class ScreenRenderer {
         UiStyle.drawCenteredShadowText(g, "EQUIPMENT & INVENTORY", GameConfig.SCREEN_WIDTH / 2, UiLayout.INV_Y + 44, assets.uiBoldFont(), UiStyle.ACCENT_GOLD);
         drawButton(g, UiLayout.INV_BTN_CLOSE, "Close [X]", UiLayout.INV_BTN_CLOSE.contains(mx, my), SMALL_FONT);
 
-        // Left: Live paperdoll + stats
+        // Left: Live paperdoll + rich character stats
         int leftX = UiLayout.INV_X + 28;
-        int topY = UiLayout.INV_Y + 72;
+        int topY = UiLayout.INV_Y + 78;
         g.setColor(UiStyle.PANEL_BG_LIGHT);
-        g.fillRoundRect(leftX, topY, 210, 210, 12, 12);
+        g.fillRoundRect(leftX, topY, 214, 214, 12, 12);
+        g.setColor(UiStyle.BORDER_GOLD);
+        g.drawRoundRect(leftX, topY, 214, 214, 12, 12);
         BufferedImage sheet = EntitySpawners.resolveAppearanceSheet(app, equip, assets);
         BufferedImage idle = PaperdollCompositor.extractFrame(sheet, Direction.DOWN, 0);
-        g.drawImage(idle, leftX + 25, topY + 25, 160, 160, null);
+        g.drawImage(idle, leftX + 27, topY + 27, 160, 160, null);
 
         g.setFont(BODY_FONT);
-        int statY = topY + 240;
+        int statY = topY + 242;
+        ItemInstance rh = equip.get(EquipmentSlot.RIGHT_HAND);
+        int range = (rh != null && rh.definition().isRangedWeapon()) ? rh.definition().attackRange() : 96;
         UiStyle.drawShadowText(g, "Level " + stats.level + "   Gold: " + inv.gold + "g", leftX, statY, UiStyle.ACCENT_GOLD);
-        UiStyle.drawShadowText(g, "HP:  " + stats.health + " / " + stats.effectiveMaxHealth(), leftX, statY + 28, UiStyle.HP_GREEN);
-        UiStyle.drawShadowText(g, "MP:  " + stats.mana + " / " + stats.effectiveMaxMana(), leftX, statY + 54, UiStyle.MP_BLUE);
-        UiStyle.drawShadowText(g, "ATK: " + stats.effectiveAttack() + " (+" + stats.equipAttack + ")", leftX, statY + 80, UiStyle.TEXT_PRIMARY);
-        UiStyle.drawShadowText(g, "DEF: " + stats.effectiveDefense() + " (+" + stats.equipDefense + ")", leftX, statY + 106, UiStyle.TEXT_PRIMARY);
+        UiStyle.drawShadowText(g, "HP:    " + stats.health + " / " + stats.effectiveMaxHealth(), leftX, statY + 28, UiStyle.HP_GREEN);
+        UiStyle.drawShadowText(g, "MP:    " + stats.mana + " / " + stats.effectiveMaxMana(), leftX, statY + 54, UiStyle.MP_BLUE);
+        UiStyle.drawShadowText(g, "ATK:   " + stats.effectiveAttack() + " (+" + stats.equipAttack + ")", leftX, statY + 80, UiStyle.TEXT_PRIMARY);
+        UiStyle.drawShadowText(g, "DEF:   " + stats.effectiveDefense() + " (+" + stats.equipDefense + ")", leftX, statY + 106, UiStyle.TEXT_PRIMARY);
+        UiStyle.drawShadowText(g, "CRIT:  " + stats.effectiveCritChance() + "%", leftX, statY + 132, new Color(255, 210, 85));
+        UiStyle.drawShadowText(g, "SPEED: +" + stats.equipSpeedBonusPct + "%", leftX, statY + 158, new Color(135, 225, 255));
+        UiStyle.drawShadowText(g, "RANGE: " + range + (range > 100 ? " (Ranged)" : " (Melee)"), leftX, statY + 184, UiStyle.TEXT_MUTED);
 
-        // Middle: Equipped Slots
-        int eqX = UiLayout.INV_EQUIP_SLOTS[0].x;
+        // Middle: Iconic 3x4 Equipment Doll Grid
+        int dollHeaderX = UiLayout.INV_DOLL_SLOTS.get(EquipmentSlot.NECKLACE).x;
         g.setFont(SUB_FONT);
-        UiStyle.drawShadowText(g, "Equipped (L-Click Unequip, R-Click Dye)", eqX, topY + 20, UiStyle.ACCENT_GOLD);
-        EquipmentSlot[] visibleSlots = {
-                EquipmentSlot.BODY, EquipmentSlot.RIGHT_HAND, EquipmentSlot.LEFT_HAND,
-                EquipmentSlot.FEET, EquipmentSlot.HEAD, EquipmentSlot.LEGS
-        };
-        g.setFont(BODY_FONT);
-        for (int i = 0; i < visibleSlots.length; i++) {
-            EquipmentSlot slot = visibleSlots[i];
+        UiStyle.drawShadowText(g, "Equipment Doll", dollHeaderX, UiLayout.INV_Y + 98, UiStyle.ACCENT_GOLD);
+
+        ItemInstance hoveredItem = null;
+        for (int i = 0; i < UiLayout.DOLL_SLOT_ORDER.length; i++) {
+            EquipmentSlot slot = UiLayout.DOLL_SLOT_ORDER[i];
+            Rectangle rect = UiLayout.INV_DOLL_SLOTS.get(slot);
             ItemInstance item = equip.get(slot);
-            Rectangle rect = UiLayout.INV_EQUIP_SLOTS[i];
-            boolean active = (session.inventoryInEquipmentPane && session.equipmentSlotCursor == i) || rect.contains(mx, my);
-            g.setColor(active ? new Color(245, 205, 95, 50) : UiStyle.PANEL_BG_LIGHT);
-            g.fillRoundRect(rect.x, rect.y, rect.width, rect.height, 8, 8);
-            g.setColor(active ? UiStyle.ACCENT_GOLD : UiStyle.BORDER_MUTED);
-            g.drawRoundRect(rect.x, rect.y, rect.width, rect.height, 8, 8);
-            String text = slot.displayName() + ": " + (item != null ? item.definition().name() : "— Empty —");
-            UiStyle.drawShadowText(g, text, rect.x + 12, rect.y + 27, item != null ? UiStyle.TEXT_PRIMARY : UiStyle.TEXT_MUTED);
+            boolean hovered = rect.contains(mx, my);
+            boolean selected = session.inventoryInEquipmentPane && session.equipmentSlotCursor == i;
+
+            if (hovered && item != null) {
+                hoveredItem = item;
+            }
+
+            g.setColor((hovered || selected) ? new Color(245, 205, 95, 55) : UiStyle.PANEL_BG_LIGHT);
+            g.fillRoundRect(rect.x, rect.y, rect.width, rect.height, 10, 10);
+
+            Color border = (hovered || selected)
+                    ? UiStyle.ACCENT_GOLD
+                    : (item != null ? item.definition().rarity().color : UiStyle.BORDER_MUTED);
+            g.setColor(border);
+            g.setStroke(new BasicStroke(item != null || hovered ? 2.2f : 1.2f));
+            g.drawRoundRect(rect.x, rect.y, rect.width, rect.height, 10, 10);
+            g.setStroke(new BasicStroke(1f));
+
+            if (item != null) {
+                BufferedImage icon = assets.getRawImage(item.definition().iconPath());
+                if (icon != null) {
+                    g.drawImage(icon, rect.x + 17, rect.y + 10, 44, 44, null);
+                }
+                g.setFont(new Font("SansSerif", Font.BOLD, 10));
+                String shortName = item.definition().name();
+                if (shortName.length() > 11) {
+                    shortName = shortName.substring(0, 10) + "…";
+                }
+                UiStyle.drawShadowText(g, shortName, rect.x + 6, rect.y + rect.height - 7, item.definition().rarity().color);
+                if (item.quantity() > 1) {
+                    g.setFont(SMALL_FONT);
+                    UiStyle.drawShadowText(g, "x" + item.quantity(), rect.x + rect.width - 30, rect.y + 16, Color.WHITE);
+                }
+            } else {
+                g.setFont(new Font("SansSerif", Font.BOLD, 11));
+                UiStyle.drawCenteredShadowText(g, slot.displayName(), rect.x + rect.width / 2, rect.y + rect.height / 2 + 4,
+                        new Font("SansSerif", Font.BOLD, 11), UiStyle.TEXT_MUTED);
+            }
         }
 
         // Right: Backpack list
         int bagX = UiLayout.INV_BAG_SLOTS[0].x;
         g.setFont(SUB_FONT);
-        UiStyle.drawShadowText(g, "Backpack (" + inv.items.size() + "/" + inv.capacity + ") — Click to Equip/Use", bagX, topY + 20, UiStyle.ACCENT_GOLD);
+        UiStyle.drawShadowText(g, "Backpack (" + inv.items.size() + "/" + inv.capacity + ")", bagX, UiLayout.INV_Y + 98, UiStyle.ACCENT_GOLD);
 
         g.setFont(BODY_FONT);
         int maxRows = Math.min(inv.items.size(), UiLayout.INV_BAG_SLOTS.length);
         for (int i = 0; i < maxRows; i++) {
             ItemInstance item = inv.items.get(i);
             Rectangle rect = UiLayout.INV_BAG_SLOTS[i];
-            boolean active = (!session.inventoryInEquipmentPane && session.inventoryCursor == i) || rect.contains(mx, my);
+            boolean hovered = rect.contains(mx, my);
+            boolean active = (!session.inventoryInEquipmentPane && session.inventoryCursor == i) || hovered;
+            if (hovered) {
+                hoveredItem = item;
+            }
             g.setColor(active ? new Color(245, 205, 95, 50) : UiStyle.PANEL_BG_LIGHT);
             g.fillRoundRect(rect.x, rect.y, rect.width, rect.height, 8, 8);
-            g.setColor(active ? UiStyle.ACCENT_GOLD : UiStyle.BORDER_MUTED);
+            g.setColor(active ? UiStyle.ACCENT_GOLD : item.definition().rarity().color);
             g.drawRoundRect(rect.x, rect.y, rect.width, rect.height, 8, 8);
 
             BufferedImage icon = assets.getRawImage(item.definition().iconPath());
             if (icon != null) {
-                g.drawImage(icon, rect.x + 8, rect.y + 5, 32, 32, null);
+                g.drawImage(icon, rect.x + 8, rect.y + 6, 32, 32, null);
             }
             String qty = item.quantity() > 1 ? " x" + item.quantity() : "";
-            UiStyle.drawShadowText(g, item.definition().name() + qty, rect.x + 48, rect.y + 26, UiStyle.TEXT_PRIMARY);
+            UiStyle.drawShadowText(g, item.definition().name() + qty, rect.x + 48, rect.y + 27, item.definition().rarity().color);
         }
 
         UiStyle.drawCenteredShadowText(
                 g,
-                "Mouse: Left-Click Equip / Unequip / Use  •  Right-Click Equipped Slot to Dye  •  Keyboard: WASD + Enter + C",
+                "Hover item for stats  •  L-Click: Equip / Unequip / Use  •  R-Click Equipped Slot: Dye  •  [I / Esc] Close",
                 GameConfig.SCREEN_WIDTH / 2,
-                UiLayout.INV_Y + UiLayout.INV_H - 26,
+                UiLayout.INV_Y + UiLayout.INV_H - 22,
                 SMALL_FONT,
                 UiStyle.TEXT_MUTED
         );
+
+        if (hoveredItem != null) {
+            drawItemTooltip(g, hoveredItem, mx, my);
+        }
+    }
+
+    private static void drawItemTooltip(Graphics2D g, ItemInstance item, int mx, int my) {
+        ItemDefinition d = item.definition();
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        if (d.slot() != null) {
+            lines.add(d.rarity().label + "  •  " + d.slot().displayName());
+        } else {
+            lines.add(d.rarity().label + "  •  " + d.type().name());
+        }
+        if (d.attackBonus() != 0) lines.add("+" + d.attackBonus() + " Attack");
+        if (d.defenseBonus() != 0) lines.add("+" + d.defenseBonus() + " Defense");
+        if (d.maxHealthBonus() != 0) lines.add("+" + d.maxHealthBonus() + " Max HP");
+        if (d.maxManaBonus() != 0) lines.add("+" + d.maxManaBonus() + " Max MP");
+        if (d.critChanceBonus() != 0) lines.add("+" + d.critChanceBonus() + "% Crit Chance");
+        if (d.moveSpeedBonusPct() != 0) lines.add("+" + d.moveSpeedBonusPct() + "% Move Speed");
+        if (d.isRangedWeapon()) lines.add("Range: " + d.attackRange() + (d.requiresAmmo() ? " (Uses Arrows)" : " (Magic)"));
+        if (d.appliesBurnOnHit()) lines.add("Effect: Ignites foes on hit");
+        if (d.appliesSlowOnHit()) lines.add("Effect: Chills & slows foes on hit");
+        if (d.healAmount() > 0) lines.add("Restores " + d.healAmount() + " HP");
+        if (d.manaRestore() > 0) lines.add("Restores " + d.manaRestore() + " MP");
+        lines.add(d.description());
+
+        int w = 290;
+        int h = 44 + lines.size() * 20;
+        int tx = Math.min(GameConfig.SCREEN_WIDTH - w - 16, mx + 18);
+        int ty = Math.min(GameConfig.SCREEN_HEIGHT - h - 16, my + 18);
+
+        UiStyle.drawPanel(g, tx, ty, w, h, d.rarity().color);
+        g.setFont(SUB_FONT);
+        UiStyle.drawShadowText(g, d.name(), tx + 14, ty + 26, d.rarity().color);
+
+        g.setFont(SMALL_FONT);
+        int ly = ty + 48;
+        for (int i = 0; i < lines.size(); i++) {
+            Color c = (i == 0 || i == lines.size() - 1) ? UiStyle.TEXT_MUTED : UiStyle.TEXT_PRIMARY;
+            UiStyle.drawShadowText(g, lines.get(i), tx + 14, ly, c);
+            ly += 20;
+        }
     }
 
     public void drawDialogue(Graphics2D g, AssetManager assets, SessionState session) {

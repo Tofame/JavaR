@@ -82,8 +82,9 @@ public final class WorldFactory {
         spawnDoor(world, 22, 18);
 
         spawnChest(world, 18, 20, "iron_key", 1);
-        spawnChest(world, 21, 16, "battle_axe", 1);
+        spawnChest(world, 21, 16, "elven_longbow", 1);
         spawnChest(world, 28, 22, "sapphire_shield", 1);
+        spawnChest(world, 17, 23, "flaming_arrows", 25);
 
         spawnPortal(world, 13, 17, 37, 10);
 
@@ -123,24 +124,43 @@ public final class WorldFactory {
         Equipment equip = world.add(id, new Equipment());
         Inventory inv = world.add(id, new Inventory(24, 50));
 
-        // Grant class-appropriate starting paperdoll gear & consumables
+        // Grant class-appropriate starting gear across multiple doll slots & consumables
         switch (cls) {
             case WARRIOR -> {
-                equip.equip(new ItemInstance(ItemRegistry.get("ranger_armor")));
-                equip.equip(new ItemInstance(ItemRegistry.get("iron_dagger_rh")));
+                equip.equip(new ItemInstance(ItemRegistry.get("knight_plate")));
+                equip.equip(new ItemInstance(ItemRegistry.get("iron_helm")));
+                equip.equip(new ItemInstance(ItemRegistry.get("battle_axe")));
                 equip.equip(new ItemInstance(ItemRegistry.get("wooden_shield")));
-                inv.addItem(new ItemInstance(ItemRegistry.get("offhand_dagger")));
+                equip.equip(new ItemInstance(ItemRegistry.get("leather_greaves")));
+                inv.addItem(new ItemInstance(ItemRegistry.get("vitality_amulet")));
             }
             case ROGUE -> {
+                equip.equip(new ItemInstance(ItemRegistry.get("ranger_armor")));
                 equip.equip(new ItemInstance(ItemRegistry.get("iron_dagger_rh")));
                 equip.equip(new ItemInstance(ItemRegistry.get("offhand_dagger")));
                 equip.equip(new ItemInstance(ItemRegistry.get("swift_boots")));
-                inv.addItem(new ItemInstance(ItemRegistry.get("ranger_armor")));
+                equip.equip(new ItemInstance(ItemRegistry.get("hunters_ring")));
+                inv.addItem(new ItemInstance(ItemRegistry.get("recurve_bow")));
+                inv.addItem(new ItemInstance(ItemRegistry.get("steel_arrows"), 30));
             }
             case SORCERER -> {
                 equip.equip(new ItemInstance(ItemRegistry.get("arcane_robe")));
-                equip.equip(new ItemInstance(ItemRegistry.get("iron_dagger_rh")));
+                equip.equip(new ItemInstance(ItemRegistry.get("ember_staff")));
+                equip.equip(new ItemInstance(ItemRegistry.get("vitality_amulet")));
+                equip.equip(new ItemInstance(ItemRegistry.get("traveler_pack")));
                 inv.addItem(new ItemInstance(ItemRegistry.get("mana_crystal"), 3));
+                inv.addItem(new ItemInstance(ItemRegistry.get("sapphire_shield")));
+            }
+            case BOWMAN -> {
+                equip.equip(new ItemInstance(ItemRegistry.get("ranger_armor")));
+                equip.equip(new ItemInstance(ItemRegistry.get("recurve_bow")));
+                equip.equip(new ItemInstance(ItemRegistry.get("steel_arrows"), 60));
+                equip.equip(new ItemInstance(ItemRegistry.get("swift_boots")));
+                equip.equip(new ItemInstance(ItemRegistry.get("hunters_ring")));
+                equip.equip(new ItemInstance(ItemRegistry.get("traveler_pack")));
+                inv.addItem(new ItemInstance(ItemRegistry.get("flaming_arrows"), 25));
+                inv.addItem(new ItemInstance(ItemRegistry.get("frost_arrows"), 25));
+                inv.addItem(new ItemInstance(ItemRegistry.get("elven_longbow")));
             }
         }
         inv.addItem(new ItemInstance(ItemRegistry.get("health_potion"), 3));

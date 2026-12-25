@@ -78,7 +78,8 @@ public final class ConditionSystem implements GameSystem {
                 stats.clampVitals();
             }
             if (vel != null) {
-                vel.speedMultiplier = speedMult;
+                double equipMult = stats != null ? stats.equipSpeedMultiplier() : 1.0;
+                vel.speedMultiplier = speedMult * equipMult;
             }
         });
     }

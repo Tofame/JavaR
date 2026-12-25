@@ -1,13 +1,15 @@
 package com.javar.systems;
 
 import com.javar.appearance.Direction;
-import com.javar.components.CharacterClass;
 import com.javar.components.Collider;
 import com.javar.components.CombatState;
 import com.javar.components.ConditionInstance;
+import com.javar.components.Equipment;
 import com.javar.components.Faction;
 import com.javar.components.Identity;
 import com.javar.components.PlayerTag;
+import com.javar.components.Projectile;
+import com.javar.components.SpellEffect;
 import com.javar.components.Stats;
 import com.javar.components.Transform;
 import com.javar.ecs.EntityId;
@@ -19,19 +21,25 @@ import com.javar.engine.GameSettings;
 import com.javar.engine.GameState;
 import com.javar.engine.SessionState;
 import com.javar.engine.SoundId;
+import com.javar.items.EquipmentSlot;
+import com.javar.items.ItemDefinition;
+import com.javar.items.ItemInstance;
 import com.javar.spells.SpellDefinition;
 import com.javar.spells.SpellRegistry;
 
 import java.awt.Color;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Resolves target-locked auto-attacks, manual melee attacks, targeted/AoE/self spells,
- * cooldowns, hit flashes, and camera shake.
+ * Resolves melee and ranged bow/staff target-locked auto-attacks, animated projectile spells,
+ * procedural AoE/self spell animations, critical strikes, and cooldowns.
  */
 public final class CombatSystem implements GameSystem {
 
-    private static final double AUTO_ATTACK_RANGE = 96.0;
+    private static final double MELEE_AUTO_ATTACK_RANGE = 96.0;
     private static final double MAX_TARGET_LOCK_RANGE = 620.0;
+    private static final double ARROW_SPEED = 560.0;
+    private static final double BOLT_SPEED = 520.0;
 
     private boolean subscribed = false;
 
@@ -39,7 +47,7 @@ public final class CombatSystem implements GameSystem {
     public void update(World world, double dt) {
         if (!subscribed) {
             subscribed = true;
-            world.events().subscribe(GameplayEvents.AttackRequestEvent.class, e -> handleMeleeAttack(world, e.attackerId()));
+            world.events().subscribe(GameplayEvents.AttackRequestEvent.class, e -> handleManualAttack(world, e.attackerId()));
             world.events().subscribe(GameplayEvents.SkillRequestEvent.class, e -> handleClassSkill(world, e.casterId()));
             world.events().subscribe(GameplayEvents.CastSpellEvent.class, e -> handleCastSpell(world, e.casterId(), e.spellId()));
         }
@@ -90,6 +98,7 @@ public final class CombatSystem implements GameSystem {
         Transform tTr = world.get(targetId, Transform.class);
         CombatState pCombat = world.get(playerId, CombatState.class);
         Stats pStats = world.get(playerId, Stats.class);
+        Equipment pEquip = world.get(playerId, Equipment.class);
         if (pTr == null || tTr == null || pCombat == null || pStats == null) {
             return;
         }
@@ -103,15 +112,76 @@ public final class CombatSystem implements GameSystem {
             return;
         }
 
-        if (dist <= AUTO_ATTACK_RANGE && pCombat.attackCooldown <= 0) {
-            pTr.facing = dominantDirection(dx, dy);
-            pCombat.attackCooldown = pStats.attackInterval;
+        ItemDefinition rhWeapon = getRightHandWeapon(pEquip);
+        boolean ranged = rhWeapon != null && rhWeapon.isRangedWeapon();
+        double reach = ranged ? rhWeapon.attackRange() : MELEE_AUTO_ATTACK_RANGE;
 
-            int slashEffectId = slashEffectFor(pTr.facing);
-            EntitySpawners.spawnEffect(world, slashEffectId, tTr.x, tTr.y, 1, 0, 0);
-            applyHit(world, playerId, targetId, pStats.effectiveAttack(), false);
-            world.events().emit(new GameplayEvents.SoundEvent(SoundId.SFX_HIT_MONSTER));
+        if (dist <= reach && pCombat.attackCooldown <= 0) {
+            pTr.facing = dominantDirection(dx, dy);
+            pCombat.attackCooldown = ranged ? Math.max(0.45, pStats.attackInterval + 0.12) : pStats.attackInterval;
+
+            if (ranged) {
+                fireRangedAutoAttack(world, playerId, pTr, tTr, pStats, pEquip, rhWeapon);
+            } else {
+                boolean crit = rollCrit(pStats);
+                int dmg = crit ? (int) Math.round(pStats.effectiveAttack() * 1.55) : pStats.effectiveAttack();
+                EntitySpawners.spawnEffect(world, slashEffectFor(pTr.facing), tTr.x, tTr.y, 1, 0, 0);
+                applyHit(world, playerId, targetId, dmg, crit);
+                world.events().emit(new GameplayEvents.SoundEvent(SoundId.SFX_HIT_MONSTER));
+            }
         }
+    }
+
+    private void fireRangedAutoAttack(
+            World world,
+            int playerId,
+            Transform pTr,
+            Transform tTr,
+            Stats pStats,
+            Equipment pEquip,
+            ItemDefinition weapon
+    ) {
+        boolean burn = weapon.appliesBurnOnHit();
+        boolean slow = weapon.appliesSlowOnHit();
+        Projectile.Kind kind = weapon.requiresAmmo() ? Projectile.Kind.ARROW : Projectile.Kind.FIREBOLT;
+
+        if (weapon.requiresAmmo()) {
+            ItemInstance ammo = pEquip != null ? pEquip.get(EquipmentSlot.AMMO) : null;
+            if (ammo == null || ammo.quantity() <= 0) {
+                EntitySpawners.spawnFloatingText(world, "Out of Arrows!", new Color(255, 160, 75), pTr.x, pTr.y - 14);
+                world.events().emit(new GameplayEvents.SoundEvent(SoundId.SFX_BLOCKED));
+                return;
+            }
+            if (ammo.definition().appliesBurnOnHit()) {
+                kind = Projectile.Kind.FLAME_ARROW;
+                burn = true;
+            } else if (ammo.definition().appliesSlowOnHit()) {
+                kind = Projectile.Kind.FROST_ARROW;
+                slow = true;
+            }
+            ammo.addQuantity(-1);
+            if (ammo.quantity() <= 0 && pEquip != null) {
+                pEquip.unequip(EquipmentSlot.AMMO);
+                EntitySpawners.syncEquipment(world, playerId);
+            }
+        }
+
+        double startX = pTr.x + GameConfig.TILE_SIZE * 0.5;
+        double startY = pTr.y + GameConfig.TILE_SIZE * 0.5;
+        double targetX = tTr.x + GameConfig.TILE_SIZE * 0.5;
+        double targetY = tTr.y + GameConfig.TILE_SIZE * 0.5;
+        double angle = Math.atan2(targetY - startY, targetX - startX);
+
+        boolean crit = rollCrit(pStats);
+        int dmg = crit ? (int) Math.round(pStats.effectiveAttack() * 1.6) : pStats.effectiveAttack();
+        double speed = weapon.requiresAmmo() ? ARROW_SPEED : BOLT_SPEED;
+
+        EntitySpawners.spawnProjectile(
+                world, kind, playerId, Faction.PLAYER,
+                startX, startY, Math.cos(angle) * speed, Math.sin(angle) * speed,
+                weapon.attackRange() + 40, dmg, crit, burn, slow, false
+        );
+        world.events().emit(new GameplayEvents.SoundEvent(SoundId.SFX_PARRY));
     }
 
     private void handleCastSpell(World world, int casterId, String spellId) {
@@ -140,6 +210,9 @@ public final class CombatSystem implements GameSystem {
             return;
         }
 
+        double centerX = tr.x + GameConfig.TILE_SIZE * 0.5;
+        double centerY = tr.y + GameConfig.TILE_SIZE * 0.5;
+
         switch (spell.targetMode()) {
             case SELF -> {
                 stats.spendMana(spell.manaCost());
@@ -147,13 +220,14 @@ public final class CombatSystem implements GameSystem {
                 if (spell.healAmount() > 0) {
                     int healed = stats.heal(spell.healAmount());
                     EntitySpawners.spawnFloatingText(world, "+" + healed + " HP", new Color(80, 240, 120), tr.x + 12, tr.y - 10);
+                    EntitySpawners.spawnSpellEffect(world, SpellEffect.Kind.HEAL_AURA, centerX, centerY, 0.75, 58,
+                            new Color(70, 240, 130), new Color(255, 240, 140), casterId);
                 }
                 if (spell.appliesHaste()) {
                     EntitySpawners.addCondition(world, casterId, ConditionInstance.haste(45, 6.0));
                     EntitySpawners.spawnFloatingText(world, "HASTE!", new Color(195, 130, 255), tr.x + 12, tr.y - 18);
-                }
-                if (spell.effectId() >= 0) {
-                    EntitySpawners.spawnEffect(world, spell.effectId(), tr.x, tr.y, 1, 0, 0);
+                    EntitySpawners.spawnSpellEffect(world, SpellEffect.Kind.HASTE_WIND, centerX, centerY, 0.85, 52,
+                            new Color(185, 125, 255), new Color(110, 225, 255), casterId);
                 }
                 world.events().emit(new GameplayEvents.SoundEvent(spell.soundId()));
             }
@@ -168,15 +242,38 @@ public final class CombatSystem implements GameSystem {
                 session.actionBar.setCooldown(spell.id(), spell.cooldown());
 
                 Transform targetTr = world.require(targetId, Transform.class);
-                tr.facing = dominantDirection(targetTr.x - tr.x, targetTr.y - tr.y);
+                double tx = targetTr.x + GameConfig.TILE_SIZE * 0.5;
+                double ty = targetTr.y + GameConfig.TILE_SIZE * 0.5;
+                double baseAngle = Math.atan2(ty - centerY, tx - centerX);
+                tr.facing = dominantDirection(tx - centerX, ty - centerY);
 
                 int power = spell.basePower() + (int) Math.round(stats.effectiveAttack() * spell.attackScaling());
-                applyHit(world, casterId, targetId, power, true);
-                if (spell.appliesBurn()) {
-                    EntitySpawners.addCondition(world, targetId, ConditionInstance.fire(8, 1.5, 4.5));
-                }
-                if (spell.effectId() >= 0) {
-                    EntitySpawners.spawnEffect(world, spell.effectId(), targetTr.x, targetTr.y, 1, 0, 0);
+
+                if ("arrow_volley".equals(spell.id())) {
+                    // 5-arrow spread fan!
+                    double spreadStep = Math.toRadians(11.0);
+                    for (int i = -2; i <= 2; i++) {
+                        double ang = baseAngle + i * spreadStep;
+                        EntitySpawners.spawnProjectile(
+                                world, Projectile.Kind.ARROW, casterId, Faction.PLAYER,
+                                centerX, centerY, Math.cos(ang) * ARROW_SPEED, Math.sin(ang) * ARROW_SPEED,
+                                spell.range() + 40, power, i == 0, false, false, false
+                        );
+                    }
+                    EntitySpawners.spawnFloatingText(world, "Arrow Volley!", spell.badgeColor(), tr.x, tr.y - 18);
+                } else {
+                    Projectile.Kind projKind = switch (spell.id()) {
+                        case "power_shot" -> Projectile.Kind.FLAME_ARROW;
+                        case "energy_bolt" -> Projectile.Kind.ENERGY_BOLT;
+                        default -> Projectile.Kind.FIREBOLT;
+                    };
+                    boolean piercing = "power_shot".equals(spell.id());
+                    double speed = piercing ? ARROW_SPEED * 1.25 : BOLT_SPEED;
+                    EntitySpawners.spawnProjectile(
+                            world, projKind, casterId, Faction.PLAYER,
+                            centerX, centerY, Math.cos(baseAngle) * speed, Math.sin(baseAngle) * speed,
+                            spell.range() + 60, power, true, spell.appliesBurn(), false, piercing
+                    );
                 }
                 world.events().emit(new GameplayEvents.SoundEvent(spell.soundId()));
             }
@@ -184,21 +281,24 @@ public final class CombatSystem implements GameSystem {
                 stats.spendMana(spell.manaCost());
                 session.actionBar.setCooldown(spell.id(), spell.cooldown());
                 EntitySpawners.spawnFloatingText(world, spell.name() + "!", spell.badgeColor(), tr.x, tr.y - 18);
-                if (spell.effectId() >= 0) {
-                    EntitySpawners.spawnEffect(world, spell.effectId(), tr.x, tr.y, 1, 0, 0);
+
+                if ("whirlwind".equals(spell.id())) {
+                    EntitySpawners.spawnSpellEffect(world, SpellEffect.Kind.WHIRLWIND_SLASH, centerX, centerY, 0.45, spell.range(),
+                            new Color(245, 205, 85), Color.WHITE, casterId);
+                } else {
+                    EntitySpawners.spawnSpellEffect(world, SpellEffect.Kind.INFERNO_NOVA, centerX, centerY, 0.55, spell.range(),
+                            new Color(255, 95, 35), new Color(255, 225, 95), -1);
                 }
+
                 int power = spell.basePower() + (int) Math.round(stats.effectiveAttack() * spell.attackScaling());
                 world.forEach(Stats.class, Transform.class, Identity.class, (targetId, targetStats, targetTr, targetIdComp) -> {
-                    if (targetId == casterId || targetIdComp.faction != Faction.MONSTER) {
+                    if (targetId == casterId || targetIdComp.faction != Faction.MONSTER || targetStats.health <= 0) {
                         return;
                     }
                     if (Math.hypot(targetTr.x - tr.x, targetTr.y - tr.y) <= spell.range()) {
                         applyHit(world, casterId, targetId, power, true);
                         if (spell.appliesBurn()) {
                             EntitySpawners.addCondition(world, targetId, ConditionInstance.fire(8, 1.5, 4.5));
-                        }
-                        if (spell.effectId() >= 0) {
-                            EntitySpawners.spawnEffect(world, spell.effectId(), targetTr.x, targetTr.y, 1, 0, 0);
                         }
                     }
                 });
@@ -215,7 +315,6 @@ public final class CombatSystem implements GameSystem {
                 return locked;
             }
         }
-        // Fallback: closest monster within range
         final int[] bestId = {EntityId.INVALID};
         final double[] bestDist = {range};
         world.forEach(Stats.class, Transform.class, Identity.class, (id, st, tr, identity) -> {
@@ -234,7 +333,7 @@ public final class CombatSystem implements GameSystem {
         return bestId[0];
     }
 
-    private void handleMeleeAttack(World world, int attackerId) {
+    private void handleManualAttack(World world, int attackerId) {
         if (!world.isAlive(attackerId)) {
             return;
         }
@@ -242,20 +341,28 @@ public final class CombatSystem implements GameSystem {
         Stats atkStats = world.get(attackerId, Stats.class);
         CombatState combat = world.get(attackerId, CombatState.class);
         Identity atkIdentity = world.get(attackerId, Identity.class);
-        if (tr == null || atkStats == null || combat == null || atkIdentity == null) {
+        if (tr == null || atkStats == null || combat == null || atkIdentity == null || combat.attackCooldown > 0) {
             return;
         }
-        if (combat.attackCooldown > 0) {
-            return;
+
+        // If player has a ranged weapon equipped, fire a shot forward!
+        if (atkIdentity.faction == Faction.PLAYER) {
+            Equipment equip = world.get(attackerId, Equipment.class);
+            ItemDefinition rh = getRightHandWeapon(equip);
+            if (rh != null && rh.isRangedWeapon()) {
+                combat.attackCooldown = Math.max(0.45, atkStats.attackInterval + 0.12);
+                Transform fakeTarget = new Transform(tr.x + tr.facing.dx() * 200, tr.y + tr.facing.dy() * 200, tr.facing);
+                fireRangedAutoAttack(world, attackerId, tr, fakeTarget, atkStats, equip, rh);
+                return;
+            }
         }
 
         combat.attackCooldown = atkStats.attackInterval;
 
-        int slashEffectId = slashEffectFor(tr.facing);
         double slashX = tr.x + tr.facing.dx() * (GameConfig.TILE_SIZE * 0.55);
         double slashY = tr.y + tr.facing.dy() * (GameConfig.TILE_SIZE * 0.55);
         if (atkIdentity.faction == Faction.PLAYER) {
-            EntitySpawners.spawnEffect(world, slashEffectId, slashX, slashY, 1, 0, 0);
+            EntitySpawners.spawnEffect(world, slashEffectFor(tr.facing), slashX, slashY, 1, 0, 0);
         }
 
         double hitBoxW = GameConfig.TILE_SIZE * 0.85;
@@ -292,6 +399,7 @@ public final class CombatSystem implements GameSystem {
             case WARRIOR -> "whirlwind";
             case ROGUE -> "energy_bolt";
             case SORCERER -> "inferno_nova";
+            case BOWMAN -> "arrow_volley";
         };
         handleCastSpell(world, casterId, spellId);
     }
@@ -317,13 +425,25 @@ public final class CombatSystem implements GameSystem {
         Color popupColor = (targetIdComp != null && targetIdComp.faction == Faction.PLAYER)
                 ? new Color(255, 75, 75)
                 : (critical ? new Color(255, 200, 60) : Color.WHITE);
-        EntitySpawners.spawnFloatingText(world, "-" + dealt, popupColor, targetTr.x + 18, targetTr.y - 6);
+        EntitySpawners.spawnFloatingText(world, critical ? "-" + dealt + "!" : "-" + dealt, popupColor, targetTr.x + 18, targetTr.y - 6);
 
         Camera camera = world.getResource(Camera.class);
         GameSettings settings = world.getResource(GameSettings.class);
         if (camera != null && (settings == null || settings.cameraShake)) {
             camera.addShake(0.14, critical ? 5.5 : 3.0);
         }
+    }
+
+    private static ItemDefinition getRightHandWeapon(Equipment equip) {
+        if (equip == null) {
+            return null;
+        }
+        ItemInstance rh = equip.get(EquipmentSlot.RIGHT_HAND);
+        return rh == null ? null : rh.definition();
+    }
+
+    private static boolean rollCrit(Stats stats) {
+        return ThreadLocalRandom.current().nextInt(100) < stats.effectiveCritChance();
     }
 
     private static int slashEffectFor(Direction dir) {

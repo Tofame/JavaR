@@ -18,6 +18,8 @@ public final class Stats {
     public int equipMaxMana;
     public int equipAttack;
     public int equipDefense;
+    public int equipCritChance;
+    public int equipSpeedBonusPct;
 
     public int buffMaxHealth;
     public int buffMaxMana;
@@ -50,6 +52,14 @@ public final class Stats {
 
     public int effectiveDefense() {
         return Math.max(0, baseDefense + equipDefense);
+    }
+
+    public int effectiveCritChance() {
+        return Math.max(0, Math.min(85, 5 + equipCritChance));
+    }
+
+    public double equipSpeedMultiplier() {
+        return 1.0 + Math.max(0, equipSpeedBonusPct) / 100.0;
     }
 
     public double healthRatio() {

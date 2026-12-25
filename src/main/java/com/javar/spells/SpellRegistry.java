@@ -73,6 +73,22 @@ public final class SpellRegistry {
                 5, SoundId.SFX_POWERUP, false, true,
                 new Color(185, 120, 255)
         ));
+        register(new SpellDefinition(
+                "power_shot", "Power Shot", "PwrShot",
+                "Piercing fire-tipped arrow with high crit burst.",
+                SpellTargetMode.LOCKED_TARGET,
+                18, 2.0, 390, 18, 1.65, 0,
+                0, SoundId.SFX_PARRY, true, false,
+                new Color(255, 180, 65)
+        ));
+        register(new SpellDefinition(
+                "arrow_volley", "Arrow Volley", "Volley",
+                "Unleashes a 5-arrow fan toward your target.",
+                SpellTargetMode.LOCKED_TARGET,
+                26, 3.2, 350, 10, 1.15, 0,
+                0, SoundId.SFX_PARRY, false, false,
+                new Color(130, 230, 120)
+        ));
     }
 
     private SpellRegistry() {

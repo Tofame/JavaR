@@ -33,6 +33,7 @@ import com.javar.systems.GameplayEvents;
 import com.javar.systems.InteractionAndTriggerSystem;
 import com.javar.systems.MovementCollisionSystem;
 import com.javar.systems.PlayerInputSystem;
+import com.javar.systems.ProjectileSystem;
 import com.javar.world.TileMap;
 import com.javar.world.WorldFactory;
 
@@ -50,10 +51,7 @@ import java.util.concurrent.locks.LockSupport;
  */
 public final class GameEngine implements Runnable {
 
-    private static final EquipmentSlot[] VISIBLE_EQUIP_SLOTS = {
-            EquipmentSlot.BODY, EquipmentSlot.RIGHT_HAND, EquipmentSlot.LEFT_HAND,
-            EquipmentSlot.FEET, EquipmentSlot.HEAD, EquipmentSlot.LEGS
-    };
+    private static final EquipmentSlot[] VISIBLE_EQUIP_SLOTS = UiLayout.DOLL_SLOT_ORDER;
 
     private final World world = new World();
     private final AssetManager assets = new AssetManager();
@@ -100,6 +98,7 @@ public final class GameEngine implements Runnable {
         world.registerSystem(UpdatePhase.MOVEMENT, new MovementCollisionSystem());
         world.registerSystem(UpdatePhase.INTERACTION, new InteractionAndTriggerSystem());
         world.registerSystem(UpdatePhase.COMBAT, new CombatSystem());
+        world.registerSystem(UpdatePhase.COMBAT, new ProjectileSystem());
         world.registerSystem(UpdatePhase.CONDITIONS, new ConditionSystem());
         world.registerSystem(UpdatePhase.EFFECTS, new EffectAndDeathSystem());
         world.registerSystem(UpdatePhase.CAMERA, new CameraSystem());
@@ -753,8 +752,9 @@ public final class GameEngine implements Runnable {
                 session.state = GameState.PLAYING;
                 return;
             }
-            for (int i = 0; i < UiLayout.INV_EQUIP_SLOTS.length; i++) {
-                if (UiLayout.INV_EQUIP_SLOTS[i].contains(leftClick)) {
+            for (int i = 0; i < VISIBLE_EQUIP_SLOTS.length; i++) {
+                Rectangle slotRect = UiLayout.INV_DOLL_SLOTS.get(VISIBLE_EQUIP_SLOTS[i]);
+                if (slotRect != null && slotRect.contains(leftClick)) {
                     session.inventoryInEquipmentPane = true;
                     session.equipmentSlotCursor = i;
                     unequipSlot(playerId, equip, inv, VISIBLE_EQUIP_SLOTS[i]);
@@ -773,8 +773,9 @@ public final class GameEngine implements Runnable {
 
         Point rightClick = input.consumeRightClick();
         if (rightClick != null) {
-            for (int i = 0; i < UiLayout.INV_EQUIP_SLOTS.length; i++) {
-                if (UiLayout.INV_EQUIP_SLOTS[i].contains(rightClick)) {
+            for (int i = 0; i < VISIBLE_EQUIP_SLOTS.length; i++) {
+                Rectangle slotRect = UiLayout.INV_DOLL_SLOTS.get(VISIBLE_EQUIP_SLOTS[i]);
+                if (slotRect != null && slotRect.contains(rightClick)) {
                     dyeEquippedSlot(playerId, equip, VISIBLE_EQUIP_SLOTS[i]);
                     return;
                 }

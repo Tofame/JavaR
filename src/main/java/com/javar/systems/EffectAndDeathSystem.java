@@ -5,6 +5,7 @@ import com.javar.components.Faction;
 import com.javar.components.FloatingText;
 import com.javar.components.Identity;
 import com.javar.components.Inventory;
+import com.javar.components.SpellEffect;
 import com.javar.components.Stats;
 import com.javar.components.Transform;
 import com.javar.components.VisualEffect;
@@ -31,9 +32,23 @@ public final class EffectAndDeathSystem implements GameSystem {
             return;
         }
 
-        // 1. Advance visual effects
+        // 1. Advance visual effects & procedural spell effects
         world.forEach(VisualEffect.class, (id, fx) -> {
             fx.elapsed += dt;
+            if (fx.elapsed >= fx.duration) {
+                world.destroyEntity(id);
+            }
+        });
+
+        world.forEach(SpellEffect.class, Transform.class, (id, fx, tr) -> {
+            fx.elapsed += dt;
+            if (fx.followEntityId >= 0 && world.isAlive(fx.followEntityId)) {
+                Transform follow = world.get(fx.followEntityId, Transform.class);
+                if (follow != null) {
+                    tr.x = follow.x + com.javar.engine.GameConfig.TILE_SIZE * 0.5;
+                    tr.y = follow.y + com.javar.engine.GameConfig.TILE_SIZE * 0.5;
+                }
+            }
             if (fx.elapsed >= fx.duration) {
                 world.destroyEntity(id);
             }
@@ -84,8 +99,15 @@ public final class EffectAndDeathSystem implements GameSystem {
 
         if (pInv != null) {
             pInv.gold += goldGain;
-            if (ThreadLocalRandom.current().nextDouble() < 0.45) {
+            double roll = ThreadLocalRandom.current().nextDouble();
+            if (roll < 0.30) {
+                pInv.addItem(new ItemInstance(ItemRegistry.get("steel_arrows"), 15));
+            } else if (roll < 0.55) {
                 pInv.addItem(new ItemInstance(ItemRegistry.get("health_potion"), 1));
+            } else if (roll < 0.70) {
+                pInv.addItem(new ItemInstance(ItemRegistry.get("flaming_arrows"), 10));
+            } else if (roll < 0.80) {
+                pInv.addItem(new ItemInstance(ItemRegistry.get("hunters_ring"), 1));
             }
         }
 

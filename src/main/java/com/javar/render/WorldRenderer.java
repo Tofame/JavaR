@@ -8,6 +8,8 @@ import com.javar.components.Equipment;
 import com.javar.components.Faction;
 import com.javar.components.FloatingText;
 import com.javar.components.Identity;
+import com.javar.components.Projectile;
+import com.javar.components.SpellEffect;
 import com.javar.components.SpriteVisual;
 import com.javar.components.Stats;
 import com.javar.components.Transform;
@@ -52,6 +54,8 @@ public final class WorldRenderer {
         drawEffects(g, world, camera, assets, 0);
         drawEntitiesYSorted(g, world, camera, assets, session);
         drawEffects(g, world, camera, assets, 1);
+        drawProjectiles(g, world, camera);
+        drawSpellEffects(g, world, camera);
         drawFloatingTexts(g, world, camera);
     }
 
@@ -212,6 +216,165 @@ public final class WorldRenderer {
             int sy = camera.screenY(tr.y) + fx.offsetY;
             g.drawImage(frames[frameIdx], sx, sy, null);
         });
+    }
+
+    private void drawProjectiles(Graphics2D g, World world, Camera camera) {
+        java.awt.geom.AffineTransform savedTransform = g.getTransform();
+        world.forEach(Projectile.class, Transform.class, (id, proj, tr) -> {
+            int sx = camera.screenX(tr.x);
+            int sy = camera.screenY(tr.y);
+            double angle = Math.atan2(proj.vy, proj.vx);
+
+            g.translate(sx, sy);
+            g.rotate(angle);
+
+            switch (proj.kind) {
+                case ARROW, FLAME_ARROW, FROST_ARROW -> {
+                    // Glow trail behind arrow
+                    Color trailCol = switch (proj.kind) {
+                        case FLAME_ARROW -> new Color(255, 130, 35, 175);
+                        case FROST_ARROW -> new Color(110, 225, 255, 175);
+                        default -> new Color(255, 255, 255, 95);
+                    };
+                    g.setColor(trailCol);
+                    g.setStroke(new java.awt.BasicStroke(3.0f));
+                    g.drawLine(-28, 0, -10, 0);
+
+                    // Wooden shaft
+                    g.setColor(new Color(176, 128, 72));
+                    g.setStroke(new java.awt.BasicStroke(2.5f));
+                    g.drawLine(-14, 0, 12, 0);
+
+                    // Fletching feathers
+                    g.setColor(new Color(235, 235, 240));
+                    g.drawLine(-14, 0, -19, -4);
+                    g.drawLine(-14, 0, -19, 4);
+
+                    // Tip (steel, flame, or frost)
+                    Color tipCol = switch (proj.kind) {
+                        case FLAME_ARROW -> new Color(255, 210, 70);
+                        case FROST_ARROW -> new Color(150, 240, 255);
+                        default -> new Color(210, 220, 230);
+                    };
+                    g.setColor(tipCol);
+                    int[] tx = {16, 9, 9};
+                    int[] ty = {0, -4, 4};
+                    g.fillPolygon(tx, ty, 3);
+                    g.setStroke(new java.awt.BasicStroke(1f));
+                }
+                case FIREBOLT -> {
+                    g.setColor(new Color(255, 100, 25, 120));
+                    g.fillOval(-26, -9, 32, 18);
+                    g.setColor(new Color(255, 155, 40, 220));
+                    g.fillOval(-12, -7, 22, 14);
+                    g.setColor(new Color(255, 240, 145));
+                    g.fillOval(-4, -4, 12, 8);
+                }
+                case ENERGY_BOLT -> {
+                    g.setColor(new Color(70, 170, 255, 130));
+                    g.setStroke(new java.awt.BasicStroke(4.5f));
+                    g.drawLine(-24, -2, -12, 3);
+                    g.drawLine(-12, 3, 0, -3);
+                    g.drawLine(0, -3, 14, 0);
+                    g.setColor(new Color(220, 248, 255));
+                    g.setStroke(new java.awt.BasicStroke(2.0f));
+                    g.drawLine(-20, -1, -10, 2);
+                    g.drawLine(-10, 2, 2, -2);
+                    g.drawLine(2, -2, 14, 0);
+                    g.setStroke(new java.awt.BasicStroke(1f));
+                }
+            }
+
+            g.setTransform(savedTransform);
+        });
+    }
+
+    private void drawSpellEffects(Graphics2D g, World world, Camera camera) {
+        Composite savedComp = g.getComposite();
+        world.forEach(SpellEffect.class, Transform.class, (id, fx, tr) -> {
+            double t = fx.progress();
+            float alpha = (float) Math.max(0.0, Math.min(1.0, 1.0 - t));
+            int sx = camera.screenX(tr.x);
+            int sy = camera.screenY(tr.y);
+
+            g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
+            switch (fx.kind) {
+                case HEAL_AURA -> {
+                    int r = (int) (18 + fx.maxRadius * t * 0.45);
+                    g.setColor(fx.primaryColor);
+                    g.setStroke(new java.awt.BasicStroke(3.0f));
+                    g.drawOval(sx - r, sy - r / 2, r * 2, r);
+                    // Rising healing light motes
+                    for (int i = 0; i < 6; i++) {
+                        double ang = i * (Math.PI * 2.0 / 6.0) + t * 2.4;
+                        int mx = sx + (int) (Math.cos(ang) * 24);
+                        int my = sy + 12 - (int) (t * 58) - (i % 3) * 8;
+                        g.setColor(i % 2 == 0 ? fx.primaryColor : fx.secondaryColor);
+                        g.fillRect(mx - 2, my - 6, 4, 12);
+                        g.fillRect(mx - 6, my - 2, 12, 4);
+                    }
+                    g.setStroke(new java.awt.BasicStroke(1f));
+                }
+                case HASTE_WIND -> {
+                    g.setColor(fx.primaryColor);
+                    g.setStroke(new java.awt.BasicStroke(2.5f));
+                    for (int i = 0; i < 3; i++) {
+                        int r = (int) (16 + i * 12 + t * 18);
+                        int startDeg = (int) ((t * 520 + i * 120) % 360);
+                        g.drawArc(sx - r, sy - r, r * 2, r * 2, startDeg, 95);
+                    }
+                    g.setStroke(new java.awt.BasicStroke(1f));
+                }
+                case WHIRLWIND_SLASH -> {
+                    int r = (int) (fx.maxRadius * (0.45 + 0.55 * t));
+                    int spin = (int) (t * 540);
+                    g.setColor(fx.primaryColor);
+                    g.setStroke(new java.awt.BasicStroke(7.0f * (1f - (float) t * 0.5f)));
+                    g.drawArc(sx - r, sy - r, r * 2, r * 2, spin, 130);
+                    g.drawArc(sx - r, sy - r, r * 2, r * 2, spin + 180, 130);
+                    g.setColor(fx.secondaryColor);
+                    g.setStroke(new java.awt.BasicStroke(3.0f));
+                    g.drawArc(sx - r + 10, sy - r + 10, (r - 10) * 2, (r - 10) * 2, spin + 45, 110);
+                    g.setStroke(new java.awt.BasicStroke(1f));
+                }
+                case INFERNO_NOVA -> {
+                    int r = (int) (fx.maxRadius * t);
+                    g.setColor(fx.primaryColor);
+                    g.setStroke(new java.awt.BasicStroke(8.0f * (1f - (float) t * 0.6f)));
+                    g.drawOval(sx - r, sy - r, r * 2, r * 2);
+                    g.setColor(fx.secondaryColor);
+                    g.setStroke(new java.awt.BasicStroke(3.0f));
+                    int inner = Math.max(4, r - 12);
+                    g.drawOval(sx - inner, sy - inner, inner * 2, inner * 2);
+                    // 8 radial flame tongues
+                    for (int i = 0; i < 8; i++) {
+                        double ang = i * (Math.PI / 4.0) + t * 1.2;
+                        int fxX = sx + (int) (Math.cos(ang) * r);
+                        int fxY = sy + (int) (Math.sin(ang) * r);
+                        g.setColor(fx.primaryColor);
+                        g.fillOval(fxX - 10, fxY - 10, 20, 20);
+                        g.setColor(fx.secondaryColor);
+                        g.fillOval(fxX - 5, fxY - 5, 10, 10);
+                    }
+                    g.setStroke(new java.awt.BasicStroke(1f));
+                }
+                case FIRE_BURST, LIGHTNING_BURST, FROST_BURST, ARROW_SPARK -> {
+                    int r = (int) (8 + fx.maxRadius * t);
+                    g.setColor(fx.primaryColor);
+                    g.setStroke(new java.awt.BasicStroke(3.0f));
+                    g.drawOval(sx - r, sy - r, r * 2, r * 2);
+                    for (int i = 0; i < 6; i++) {
+                        double ang = i * (Math.PI / 3.0) + t * 1.6;
+                        int px = sx + (int) (Math.cos(ang) * r);
+                        int py = sy + (int) (Math.sin(ang) * r);
+                        g.setColor(i % 2 == 0 ? fx.primaryColor : fx.secondaryColor);
+                        g.fillOval(px - 4, py - 4, 8, 8);
+                    }
+                    g.setStroke(new java.awt.BasicStroke(1f));
+                }
+            }
+        });
+        g.setComposite(savedComp);
     }
 
     private void drawFloatingTexts(Graphics2D g, World world, Camera camera) {

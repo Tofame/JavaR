@@ -10,7 +10,10 @@ import com.javar.components.Appearance;
 import com.javar.components.ConditionInstance;
 import com.javar.components.ConditionSet;
 import com.javar.components.Equipment;
+import com.javar.components.Faction;
 import com.javar.components.FloatingText;
+import com.javar.components.Projectile;
+import com.javar.components.SpellEffect;
 import com.javar.components.Stats;
 import com.javar.components.Transform;
 import com.javar.components.VisualEffect;
@@ -58,6 +61,45 @@ public final class EntitySpawners {
         return id;
     }
 
+    public static int spawnSpellEffect(
+            World world,
+            SpellEffect.Kind kind,
+            double worldX,
+            double worldY,
+            double duration,
+            double maxRadius,
+            Color primary,
+            Color secondary,
+            int followEntityId
+    ) {
+        int id = world.createEntity();
+        world.add(id, new Transform(worldX, worldY, Direction.DOWN));
+        world.add(id, new SpellEffect(kind, duration, maxRadius, primary, secondary, followEntityId));
+        return id;
+    }
+
+    public static int spawnProjectile(
+            World world,
+            Projectile.Kind kind,
+            int ownerId,
+            Faction ownerFaction,
+            double startX,
+            double startY,
+            double vx,
+            double vy,
+            double maxRange,
+            int damage,
+            boolean critical,
+            boolean appliesBurn,
+            boolean appliesSlow,
+            boolean piercing
+    ) {
+        int id = world.createEntity();
+        world.add(id, new Transform(startX, startY, Direction.DOWN));
+        world.add(id, new Projectile(kind, ownerId, ownerFaction, vx, vy, maxRange, damage, critical, appliesBurn, appliesSlow, piercing));
+        return id;
+    }
+
     public static void addCondition(World world, int targetId, ConditionInstance condition) {
         ConditionSet set = world.get(targetId, ConditionSet.class);
         if (set == null) {
@@ -83,17 +125,23 @@ public final class EntitySpawners {
             int def = 0;
             int hp = 0;
             int mp = 0;
+            int crit = 0;
+            int spdPct = 0;
             for (ItemInstance item : equip.all()) {
                 ItemDefinition d = item.definition();
                 atk += d.attackBonus();
                 def += d.defenseBonus();
                 hp += d.maxHealthBonus();
                 mp += d.maxManaBonus();
+                crit += d.critChanceBonus();
+                spdPct += d.moveSpeedBonusPct();
             }
             stats.equipAttack = atk;
             stats.equipDefense = def;
             stats.equipMaxHealth = hp;
             stats.equipMaxMana = mp;
+            stats.equipCritChance = crit;
+            stats.equipSpeedBonusPct = spdPct;
             stats.clampVitals();
         }
         Appearance appearance = world.get(entityId, Appearance.class);

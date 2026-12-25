@@ -3,13 +3,15 @@ package com.javar.items;
 import com.javar.appearance.DirectionalDepth;
 
 /**
- * Immutable blueprint describing an item, its stat bonuses, and its optional paperdoll layer.
+ * Immutable blueprint describing an item, its combat/utility modifiers, rarity,
+ * projectile behavior (e.g. bows & elemental arrows), and optional paperdoll layer.
  */
 public record ItemDefinition(
         String id,
         String name,
         String description,
         ItemType type,
+        ItemRarity rarity,
         EquipmentSlot slot,
         String iconPath,
         String paperdollPath,
@@ -20,6 +22,12 @@ public record ItemDefinition(
         int defenseBonus,
         int maxHealthBonus,
         int maxManaBonus,
+        int critChanceBonus,      // percentage 0..100
+        int moveSpeedBonusPct,    // percentage boost e.g. 10 = +10%
+        int attackRange,          // 0 = default melee, >100 = ranged weapon
+        boolean requiresAmmo,
+        boolean appliesBurnOnHit,
+        boolean appliesSlowOnHit,
         int healAmount,
         int manaRestore,
         int goldValue,
@@ -31,5 +39,9 @@ public record ItemDefinition(
 
     public boolean isConsumable() {
         return type == ItemType.CONSUMABLE;
+    }
+
+    public boolean isRangedWeapon() {
+        return attackRange > 100;
     }
 }

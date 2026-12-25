@@ -2,8 +2,10 @@ package com.javar.render;
 
 import com.javar.appearance.OutfitColorPalette;
 import com.javar.engine.GameConfig;
+import com.javar.items.EquipmentSlot;
 
 import java.awt.Rectangle;
+import java.util.EnumMap;
 
 /**
  * Single source of truth for clickable UI rectangles shared between renderers and mouse hit-testing.
@@ -24,8 +26,8 @@ public final class UiLayout {
     public static final Rectangle CREATOR_BTN_RANDOM = new Rectangle(788, 616, 198, 42);
     public static final Rectangle CREATOR_BTN_RESET_COLOR = new Rectangle(998, 616, 198, 42);
 
-    // Class selection cards + back button
-    public static final Rectangle[] CLASS_CARDS = new Rectangle[3];
+    // Class selection cards (4 classes: Warrior, Rogue, Sorcerer, Bowman) + back button
+    public static final Rectangle[] CLASS_CARDS = new Rectangle[4];
     public static final Rectangle CLASS_BTN_BACK = new Rectangle(GameConfig.SCREEN_WIDTH / 2 - 120, GameConfig.SCREEN_HEIGHT - 92, 240, 44);
 
     // In-game HUD Spell/Action bar (8 customizable slots + 3 utility buttons)
@@ -50,13 +52,14 @@ public final class UiLayout {
     // Top-center Target Frame clear button
     public static final Rectangle TARGET_CLEAR_BTN = new Rectangle(GameConfig.SCREEN_WIDTH / 2 + 114, 22, 24, 24);
 
-    // Inventory & Equipment panel
-    public static final int INV_X = 110;
-    public static final int INV_Y = 80;
-    public static final int INV_W = GameConfig.SCREEN_WIDTH - 220;
-    public static final int INV_H = GameConfig.SCREEN_HEIGHT - 160;
-    public static final Rectangle[] INV_EQUIP_SLOTS = new Rectangle[6];
-    public static final Rectangle[] INV_BAG_SLOTS = new Rectangle[9];
+    // Inventory & Equipment panel (iconic 3x4 paperdoll slot grid + backpack)
+    public static final int INV_X = 96;
+    public static final int INV_Y = 66;
+    public static final int INV_W = GameConfig.SCREEN_WIDTH - 192;
+    public static final int INV_H = GameConfig.SCREEN_HEIGHT - 132;
+    public static final EnumMap<EquipmentSlot, Rectangle> INV_DOLL_SLOTS = new EnumMap<>(EquipmentSlot.class);
+    public static final EquipmentSlot[] DOLL_SLOT_ORDER = EquipmentSlot.values();
+    public static final Rectangle[] INV_BAG_SLOTS = new Rectangle[10];
     public static final Rectangle INV_BTN_CLOSE = new Rectangle(INV_X + INV_W - 116, INV_Y + 18, 92, 34);
 
     // Pause / Game Over modal buttons
@@ -101,11 +104,11 @@ public final class UiLayout {
             }
         }
 
-        int cardW = 350;
+        int cardW = 276;
         int cardH = 440;
-        int gap = 36;
-        int startX = (GameConfig.SCREEN_WIDTH - (cardW * 3 + gap * 2)) / 2;
-        for (int i = 0; i < 3; i++) {
+        int gap = 24;
+        int startX = (GameConfig.SCREEN_WIDTH - (cardW * 4 + gap * 3)) / 2;
+        for (int i = 0; i < 4; i++) {
             CLASS_CARDS[i] = new Rectangle(startX + i * (cardW + gap), 185, cardW, cardH);
         }
 
@@ -122,16 +125,30 @@ public final class UiLayout {
             BATTLE_LIST_ROWS[i] = new Rectangle(BATTLE_LIST_X + 10, BATTLE_LIST_Y + 34 + i * 38, BATTLE_LIST_W - 20, 34);
         }
 
-        int eqX = INV_X + 28 + 235;
-        int topY = INV_Y + 72;
-        for (int i = 0; i < INV_EQUIP_SLOTS.length; i++) {
-            INV_EQUIP_SLOTS[i] = new Rectangle(eqX, topY + 42 + i * 52, 280, 44);
-        }
+        // Iconic 3x4 Equipment Doll Grid in center column
+        int dollX = INV_X + 270;
+        int dollY = INV_Y + 114;
+        int slotSize = 78;
+        int slotGap = 14;
+        INV_DOLL_SLOTS.put(EquipmentSlot.NECKLACE,   new Rectangle(dollX,                            dollY,                            slotSize, slotSize));
+        INV_DOLL_SLOTS.put(EquipmentSlot.HEAD,       new Rectangle(dollX + (slotSize + slotGap),     dollY,                            slotSize, slotSize));
+        INV_DOLL_SLOTS.put(EquipmentSlot.BACK,       new Rectangle(dollX + 2 * (slotSize + slotGap), dollY,                            slotSize, slotSize));
 
-        int bagX = eqX + 310;
+        INV_DOLL_SLOTS.put(EquipmentSlot.LEFT_HAND,  new Rectangle(dollX,                            dollY + (slotSize + slotGap),     slotSize, slotSize));
+        INV_DOLL_SLOTS.put(EquipmentSlot.BODY,       new Rectangle(dollX + (slotSize + slotGap),     dollY + (slotSize + slotGap),     slotSize, slotSize));
+        INV_DOLL_SLOTS.put(EquipmentSlot.RIGHT_HAND, new Rectangle(dollX + 2 * (slotSize + slotGap), dollY + (slotSize + slotGap),     slotSize, slotSize));
+
+        INV_DOLL_SLOTS.put(EquipmentSlot.RING,       new Rectangle(dollX,                            dollY + 2 * (slotSize + slotGap), slotSize, slotSize));
+        INV_DOLL_SLOTS.put(EquipmentSlot.LEGS,       new Rectangle(dollX + (slotSize + slotGap),     dollY + 2 * (slotSize + slotGap), slotSize, slotSize));
+        INV_DOLL_SLOTS.put(EquipmentSlot.AMMO,       new Rectangle(dollX + 2 * (slotSize + slotGap), dollY + 2 * (slotSize + slotGap), slotSize, slotSize));
+
+        INV_DOLL_SLOTS.put(EquipmentSlot.FEET,       new Rectangle(dollX + (slotSize + slotGap),     dollY + 3 * (slotSize + slotGap), slotSize, slotSize));
+
+        int bagX = dollX + 3 * (slotSize + slotGap) + 28;
         int bagW = INV_X + INV_W - bagX - 28;
+        int bagTop = INV_Y + 114;
         for (int i = 0; i < INV_BAG_SLOTS.length; i++) {
-            INV_BAG_SLOTS[i] = new Rectangle(bagX, topY + 42 + i * 48, bagW, 42);
+            INV_BAG_SLOTS[i] = new Rectangle(bagX, bagTop + i * 50, bagW, 44);
         }
     }
 

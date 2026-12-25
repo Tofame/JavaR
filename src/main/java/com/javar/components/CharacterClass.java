@@ -1,26 +1,32 @@
 package com.javar.components;
 
 /**
- * Playable RPG classes with distinct base stats, special skills, and starting gear.
+ * Playable RPG classes with distinct base stats, signature skills, and starting equipment.
  */
 public enum CharacterClass {
     WARRIOR(
             "Warrior",
-            "High vitality & armor. Skill [Q]: Whirlwind Cleave",
-            200, 80, 14, 6, 235.0,
+            "Frontline bruiser with heavy armor & Whirlwind.",
+            210, 80, 14, 7, 235.0,
             "Whirlwind", 25, 3.0
     ),
     ROGUE(
             "Rogue",
-            "Fast dual-wielder with high burst. Skill [Q]: Shadow Flurry",
-            145, 110, 16, 3, 285.0,
-            "Shadow Flurry", 25, 2.2
+            "Agile dual-wielder with high crit & burst.",
+            150, 110, 16, 3, 280.0,
+            "Energy Bolt", 16, 1.3
     ),
     SORCERER(
             "Sorcerer",
-            "High mana & AoE fire nova. Skill [Q]: Inferno Nova",
-            125, 200, 11, 2, 245.0,
-            "Inferno Nova", 35, 2.8
+            "High mana spellcaster with Flame Strike & Nova.",
+            130, 220, 11, 2, 245.0,
+            "Inferno Nova", 40, 4.8
+    ),
+    BOWMAN(
+            "Bowman",
+            "Ranged marksman firing arrows & Arrow Volley.",
+            155, 130, 13, 4, 265.0,
+            "Arrow Volley", 26, 3.2
     );
 
     public final String displayName;

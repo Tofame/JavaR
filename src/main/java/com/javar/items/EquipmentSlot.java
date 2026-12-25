@@ -1,19 +1,19 @@
 package com.javar.items;
 
 /**
- * Equipment slots supported by the character paperdoll and stats system.
+ * Equipment slots arranged in a classic 3x4 character doll layout.
  */
 public enum EquipmentSlot {
-    HEAD("Head"),
-    BODY("Armor"),
-    LEGS("Legs"),
-    FEET("Boots"),
-    NECKLACE("Necklace"),
+    NECKLACE("Amulet"),
+    HEAD("Helmet"),
     BACK("Back"),
-    LEFT_HAND("Left Hand"),
-    RIGHT_HAND("Right Hand"),
-    RING_1("Ring 1"),
-    RING_2("Ring 2");
+    LEFT_HAND("L-Hand"),
+    BODY("Armor"),
+    RIGHT_HAND("R-Hand"),
+    RING("Ring"),
+    LEGS("Legs"),
+    AMMO("Ammo"),
+    FEET("Boots");
 
     private final String displayName;
 

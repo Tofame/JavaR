@@ -2,8 +2,10 @@ package com.javar.spells;
 
 import com.javar.appearance.Direction;
 import com.javar.components.CharacterClass;
+import com.javar.components.Collider;
 import com.javar.components.CombatState;
 import com.javar.components.ConditionSet;
+import com.javar.components.Equipment;
 import com.javar.components.Faction;
 import com.javar.components.Identity;
 import com.javar.components.PlayerTag;
@@ -14,8 +16,13 @@ import com.javar.ecs.World;
 import com.javar.engine.Camera;
 import com.javar.engine.GameState;
 import com.javar.engine.SessionState;
+import com.javar.items.EquipmentSlot;
+import com.javar.items.ItemInstance;
+import com.javar.items.ItemRegistry;
 import com.javar.systems.CombatSystem;
+import com.javar.systems.EntitySpawners;
 import com.javar.systems.GameplayEvents;
+import com.javar.systems.ProjectileSystem;
 import org.junit.jupiter.api.Test;
 
 import java.awt.event.KeyEvent;
@@ -53,6 +60,7 @@ class ActionBarAndCombatTest {
         world.putResource(SessionState.class, session);
         world.putResource(Camera.class, new Camera());
         world.registerSystem(UpdatePhase.COMBAT, new CombatSystem());
+        world.registerSystem(UpdatePhase.COMBAT, new ProjectileSystem());
 
         int player = world.createEntity();
         session.playerEntityId = player;
@@ -65,6 +73,7 @@ class ActionBarAndCombatTest {
         int slime = world.createEntity();
         world.add(slime, new Identity("Slime", Faction.MONSTER, true, true, false));
         world.add(slime, new Transform(150, 100, Direction.LEFT)); // 50 px away (within auto-attack range)
+        world.add(slime, new Collider(12, 12, 40, 40, true));
         Stats sStats = world.add(slime, new Stats(120, 0, 8, 2, 1.5));
         world.add(slime, new CombatState());
         world.add(slime, new ConditionSet());
@@ -75,14 +84,57 @@ class ActionBarAndCombatTest {
         assertTrue(sStats.health < 120, "Auto-attack should damage locked target within melee range");
 
         int hpAfterAuto = sStats.health;
-        // Let monster invuln window expire, then cast targeted Flame Strike
+        // Let monster invuln window expire, then cast targeted Flame Strike (flies as a Firebolt projectile)
         world.update(0.2);
         world.events().emit(new GameplayEvents.CastSpellEvent(player, "flame_strike"));
-        world.update(0.05);
+        for (int i = 0; i < 15; i++) {
+            world.update(0.03);
+        }
 
-        assertTrue(sStats.health < hpAfterAuto, "Flame Strike should hit locked target");
+        assertTrue(sStats.health < hpAfterAuto, "Flame Strike projectile should hit locked target");
         assertTrue(pStats.mana < 200, "Spell should consume mana");
         assertTrue(session.actionBar.remainingCooldown("flame_strike") > 0, "Spell should enter cooldown");
         assertFalse(world.require(slime, ConditionSet.class).active.isEmpty(), "Flame Strike should apply burn condition");
+    }
+
+    @Test
+    void bowmanAutoFiresFlamingArrowsFromAmmoSlotAndConsumesAmmo() {
+        World world = new World();
+        SessionState session = new SessionState();
+        session.state = GameState.PLAYING;
+        session.actionBar.populateDefaults(CharacterClass.BOWMAN);
+        world.putResource(SessionState.class, session);
+        world.putResource(Camera.class, new Camera());
+        world.registerSystem(UpdatePhase.COMBAT, new CombatSystem());
+        world.registerSystem(UpdatePhase.COMBAT, new ProjectileSystem());
+
+        int bowman = world.createEntity();
+        session.playerEntityId = bowman;
+        world.add(bowman, new PlayerTag(CharacterClass.BOWMAN));
+        world.add(bowman, new Identity("Archer", Faction.PLAYER, true, true, true));
+        world.add(bowman, new Transform(100, 100, Direction.RIGHT));
+        world.add(bowman, new Stats(155, 130, 13, 4, 0.35));
+        world.add(bowman, new CombatState());
+        Equipment equip = world.add(bowman, new Equipment());
+        equip.equip(new ItemInstance(ItemRegistry.get("recurve_bow")));
+        equip.equip(new ItemInstance(ItemRegistry.get("flaming_arrows"), 5));
+        EntitySpawners.syncEquipment(world, bowman);
+
+        int slime = world.createEntity();
+        world.add(slime, new Identity("Slime", Faction.MONSTER, true, true, false));
+        world.add(slime, new Transform(320, 100, Direction.LEFT)); // 220 px away (ranged!)
+        world.add(slime, new Collider(12, 12, 40, 40, true));
+        Stats sStats = world.add(slime, new Stats(120, 0, 8, 2, 1.5));
+        world.add(slime, new CombatState());
+        world.add(slime, new ConditionSet());
+
+        session.lockedTargetId = slime;
+        for (int i = 0; i < 20; i++) {
+            world.update(0.03);
+        }
+
+        assertTrue(equip.get(EquipmentSlot.AMMO).quantity() < 5, "Firing bow should consume arrows from Ammo slot");
+        assertTrue(sStats.health < 120, "Flying arrow should hit locked ranged target");
+        assertFalse(world.require(slime, ConditionSet.class).active.isEmpty(), "Flaming arrow should apply burn DoT");
     }
 }

@@ -19,6 +19,8 @@ public final class ActionBar {
     private static final List<ActionPreset> CYCLE_PRESETS = List.of(
             new ActionPreset(ActionBarSlot.Kind.SPELL, "flame_strike"),
             new ActionPreset(ActionBarSlot.Kind.SPELL, "energy_bolt"),
+            new ActionPreset(ActionBarSlot.Kind.SPELL, "power_shot"),
+            new ActionPreset(ActionBarSlot.Kind.SPELL, "arrow_volley"),
             new ActionPreset(ActionBarSlot.Kind.SPELL, "whirlwind"),
             new ActionPreset(ActionBarSlot.Kind.SPELL, "inferno_nova"),
             new ActionPreset(ActionBarSlot.Kind.SPELL, "light_heal"),
@@ -44,11 +46,13 @@ public final class ActionBar {
             case WARRIOR -> "whirlwind";
             case ROGUE -> "energy_bolt";
             case SORCERER -> "flame_strike";
+            case BOWMAN -> "power_shot";
         };
         String secondarySpell = switch (cls) {
             case WARRIOR -> "flame_strike";
             case ROGUE -> "whirlwind";
             case SORCERER -> "inferno_nova";
+            case BOWMAN -> "arrow_volley";
         };
 
         slots[0] = new ActionBarSlot(ActionBarSlot.Kind.SPELL, primarySpell, KeyEvent.VK_F1);
