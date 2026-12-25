@@ -1,3 +1,7 @@
 bin/
 *.class
 /target/
+*.log
+.DS_Store
+.idea/workspace.xml
+.idea/shelf/
