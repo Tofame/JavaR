@@ -66,9 +66,9 @@ public final class WorldFactory {
 
         // NPCs
         spawnNpc(world, "Old Guardian", "characters/HugeBandit.png", 15, 21,
-                "Welcome to JavaR 2.0, adventurer!\nPress [I] to open Inventory & Paperdoll Gear.",
-                "Press [R] or [Space] to slash foes,\nand [Q] to unleash your Class Skill!",
-                "Check the Treasure Chests nearby for an Iron Key\nand extra equipment!");
+                "Welcome to JavaR 2.0, adventurer!\nDrag window titlebars to float or dock them on the right.",
+                "Click a monster (or press Tab) to target-lock & auto-attack.\nUse F1-F6 for spells/potions, or Right-Click slots to rebind!",
+                "Check nearby Treasure Chests by clicking them or pressing Enter\nfor keys, elemental arrows, and gear!");
 
         // Monsters (Slimes scattered around the eastern/southern meadows)
         spawnSlime(world, "Forest Slime", 20, 25, 65, 9, 2, 40, 18);

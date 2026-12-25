@@ -34,11 +34,11 @@ java -jar target/JavaR-2.0.0-SNAPSHOT.jar
 | --- | --- |
 | **Movement** | `W A S D` or Arrow Keys |
 | **Target Lock & Auto-Attack** | Click monster in world or **Battle List**, or press `Tab` to cycle targets (`Esc` clears target) |
-| **Spell & Action Bar** | `F1`–`F8` (or click slots) to cast spells / use potions; **Right-Click** any slot to rebind to ANY key; **Shift+Click** slot to swap spell |
-| **Interact / Loot / Talk** | `E` or `Enter` |
-| **Equipment & Inventory** | `I` or click `Gear` button — Left-Click to equip/unequip/use, Right-Click equipped item to dye |
+| **Spell & Action Bar** | `F1`–`F6` (or click slots); **Drag** slots to swap; **Right-Click** slot to rebind to ANY key |
+| **Interact / Loot / Talk** | Click NPC/Chest/Door/Ground Item with mouse, or press `Enter` |
+| **Windows & Backpacks** | Drag window titlebars to float/dock; `I` toggles Backpack, `K` toggles Skills & Stats |
 | **Character Creator** | Click part rows & any of 133 palette swatches, or `W/S`, `A/D`, `Q/E` rotate, `R` randomize |
-| **System** | `P` / `Esc` Pause, `M` Mute Audio, `T` / `F3` Debug Telemetry (`C` toggles Colliders) |
+| **System** | `P` / `Esc` Pause, `O` Options, `F11` Fullscreen, `M` Mute, `F9` / `` ` `` Debug (`C` Colliders) |
 
 ## Credits
 - Inspired by RyiSnow's 2D RPG tutorial series and classic 2D MMORPG outfit masking.

@@ -5,6 +5,7 @@ import com.javar.appearance.OutfitColors;
 import com.javar.appearance.OutfitColorPalette;
 import com.javar.components.Appearance;
 import com.javar.components.CharacterClass;
+import com.javar.components.Dialogue;
 import com.javar.components.Equipment;
 import com.javar.components.Faction;
 import com.javar.components.GroundItem;
@@ -12,6 +13,7 @@ import com.javar.components.Identity;
 import com.javar.components.Inventory;
 import com.javar.components.Stats;
 import com.javar.components.Transform;
+import com.javar.components.WorldObjectTag;
 import com.javar.ecs.EntityId;
 import com.javar.ecs.UpdatePhase;
 import com.javar.ecs.World;
@@ -185,15 +187,22 @@ public final class GameEngine implements Runnable {
     }
 
     private void stepSimulation(double dt) {
+        // When capturing a custom ActionBar keybind, let the rebind handler see every key first!
+        if (session.state == GameState.PLAYING && session.actionBar.isRebinding()) {
+            handleActionBarRebindKey();
+            input.clearJustPressed();
+            return;
+        }
+
         if (input.consumePressed(KeyEvent.VK_F11)) {
             toggleQuickFullscreen();
         }
-        if (input.consumePressed(KeyEvent.VK_M) && !session.actionBar.isRebinding()) {
+        if (input.consumePressed(KeyEvent.VK_M)) {
             settings.muted = !settings.muted;
             applyAudioSettings();
             settings.saveDefault();
         }
-        if (input.consumePressed(KeyEvent.VK_F3) || input.consumePressed(KeyEvent.VK_T)) {
+        if (input.consumePressed(KeyEvent.VK_F9) || input.consumePressed(KeyEvent.VK_BACK_QUOTE)) {
             session.showDebugOverlay = !session.showDebugOverlay;
         }
 
@@ -202,11 +211,6 @@ public final class GameEngine implements Runnable {
             case CHARACTER_CREATION -> handleCharacterCreatorInput(dt);
             case CLASS_SELECTION -> handleClassSelectionInput();
             case PLAYING -> {
-                if (session.actionBar.isRebinding()) {
-                    handleActionBarRebindKey();
-                    input.clearJustPressed();
-                    return;
-                }
                 if (input.consumePressed(KeyEvent.VK_ESCAPE)) {
                     if (EntityId.isValid(session.lockedTargetId)) {
                         session.lockedTargetId = EntityId.INVALID;
@@ -252,7 +256,6 @@ public final class GameEngine implements Runnable {
             case PAUSED -> handlePauseInput();
             case DIALOGUE -> {
                 if (input.consumePressed(KeyEvent.VK_ENTER)
-                        || input.consumePressed(KeyEvent.VK_E)
                         || input.consumePressed(KeyEvent.VK_ESCAPE)
                         || input.consumeLeftClick() != null) {
                     session.state = GameState.PLAYING;
@@ -462,7 +465,7 @@ public final class GameEngine implements Runnable {
                 return;
             }
 
-            // World click: Ground Item drag/pickup OR Monster target lock
+            // World click: Ground Item drag/pickup, Monster target lock, OR NPC/Chest/Door/Portal interact!
             if (press.x < UiWindowManager.SIDEBAR_X) {
                 int groundId = findGroundItemAtScreenPoint(press.x, press.y, playerId);
                 if (EntityId.isValid(groundId)) {
@@ -476,6 +479,10 @@ public final class GameEngine implements Runnable {
                 if (EntityId.isValid(clickedMonster)) {
                     session.lockedTargetId = (session.lockedTargetId == clickedMonster) ? EntityId.INVALID : clickedMonster;
                     audio.playSfx(SoundId.SFX_CURSOR);
+                    return;
+                }
+                if (tryMouseInteractWorldEntity(press.x, press.y, playerId)) {
+                    return;
                 }
             }
         }
@@ -598,6 +605,54 @@ public final class GameEngine implements Runnable {
             }
             audio.playSfx(SoundId.SFX_CURSOR);
         }
+    }
+
+    private boolean tryMouseInteractWorldEntity(int screenX, int screenY, int playerId) {
+        Transform pTr = world.get(playerId, Transform.class);
+        if (pTr == null) {
+            return false;
+        }
+        double worldX = screenX + camera.x;
+        double worldY = screenY + camera.y;
+        final double[] targetPos = {Double.NaN, Double.NaN};
+
+        world.forEach(Dialogue.class, Transform.class, (id, dlg, tr) -> {
+            if (!Double.isNaN(targetPos[0])) {
+                return;
+            }
+            double cx = tr.x + GameConfig.TILE_SIZE * 0.5;
+            double cy = tr.y + GameConfig.TILE_SIZE * 0.5;
+            if (Math.hypot(worldX - cx, worldY - cy) <= 44.0 && Math.hypot(tr.x - pTr.x, tr.y - pTr.y) <= 120.0) {
+                targetPos[0] = tr.x;
+                targetPos[1] = tr.y;
+            }
+        });
+        if (Double.isNaN(targetPos[0])) {
+            world.forEach(WorldObjectTag.class, Transform.class, (id, tag, tr) -> {
+                if (!Double.isNaN(targetPos[0])) {
+                    return;
+                }
+                double cx = tr.x + GameConfig.TILE_SIZE * 0.5;
+                double cy = tr.y + GameConfig.TILE_SIZE * 0.5;
+                if (Math.hypot(worldX - cx, worldY - cy) <= 46.0 && Math.hypot(tr.x - pTr.x, tr.y - pTr.y) <= 125.0) {
+                    targetPos[0] = tr.x;
+                    targetPos[1] = tr.y;
+                }
+            });
+        }
+
+        if (!Double.isNaN(targetPos[0])) {
+            double dx = targetPos[0] - pTr.x;
+            double dy = targetPos[1] - pTr.y;
+            if (Math.abs(dx) >= Math.abs(dy)) {
+                pTr.facing = dx >= 0 ? Direction.RIGHT : Direction.LEFT;
+            } else {
+                pTr.facing = dy >= 0 ? Direction.DOWN : Direction.UP;
+            }
+            world.events().emit(new GameplayEvents.InteractRequestEvent(playerId));
+            return true;
+        }
+        return false;
     }
 
     private int findGroundItemAtScreenPoint(int screenX, int screenY, int playerId) {
