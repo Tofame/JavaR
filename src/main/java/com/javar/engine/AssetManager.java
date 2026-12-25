@@ -1,8 +1,11 @@
 package com.javar.engine;
 
 import com.javar.appearance.PaperdollCompositor;
+import com.javar.appearance.ProceduralSprites;
+import com.javar.appearance.SpriteMaskProcessor;
 
 import javax.imageio.ImageIO;
+import java.awt.Color;
 import java.awt.Font;
 import java.awt.image.BufferedImage;
 import java.io.InputStream;
@@ -148,6 +151,24 @@ public final class AssetManager {
     }
 
     private BufferedImage loadImage(String resourcePath) {
+        int tintIdx = resourcePath.indexOf("#tint:");
+        if (tintIdx > 0) {
+            String basePath = resourcePath.substring(0, tintIdx);
+            String hex = resourcePath.substring(tintIdx + 6);
+            BufferedImage base = getRawImage(basePath);
+            if (base == null) {
+                return null;
+            }
+            try {
+                Color tint = new Color((int) Long.parseLong(hex, 16), true);
+                return SpriteMaskProcessor.recolorSmart(base, tint, null, false);
+            } catch (NumberFormatException ignored) {
+                return base;
+            }
+        }
+        if (resourcePath.startsWith("procedural:")) {
+            return ProceduralSprites.generate(resourcePath);
+        }
         try (InputStream is = Thread.currentThread().getContextClassLoader().getResourceAsStream(resourcePath)) {
             if (is == null) {
                 return null;

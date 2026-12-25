@@ -3,6 +3,7 @@ package com.javar.engine;
 import com.javar.ecs.EntityId;
 import com.javar.items.ItemInstance;
 import com.javar.spells.ActionBar;
+import com.javar.world.SpawnZone;
 import com.javar.world.WorldTrigger;
 
 import java.util.ArrayDeque;
@@ -33,6 +34,7 @@ public final class SessionState {
     public boolean showColliders = false;
 
     public final List<WorldTrigger> triggers = new ArrayList<>();
+    public final List<SpawnZone> spawnZones = new ArrayList<>();
     public double lastTriggerX = Double.NEGATIVE_INFINITY;
     public double lastTriggerY = Double.NEGATIVE_INFINITY;
     public boolean canTriggerEvent = true;

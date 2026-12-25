@@ -9,6 +9,7 @@ import com.javar.components.Faction;
 import com.javar.components.FloatingText;
 import com.javar.components.GroundItem;
 import com.javar.components.Identity;
+import com.javar.components.MonsterMeta;
 import com.javar.components.Projectile;
 import com.javar.components.SpellEffect;
 import com.javar.components.SpriteVisual;
@@ -138,11 +139,21 @@ public final class WorldRenderer {
             }
 
             BufferedImage frame = resolveSpriteFrame(world, id, tr, vis, assets);
+            MonsterMeta mMeta = world.get(id, MonsterMeta.class);
+            int bounceY = 0;
+            if (mMeta != null && mMeta.bounceAnimation) {
+                double phase = (System.nanoTime() / 1_000_000_000.0) * 5.2 + (id & 7);
+                bounceY = -(int) Math.round(Math.abs(Math.sin(phase)) * 7.0);
+            }
+            if (mMeta != null && mMeta.isBoss) {
+                g.setColor(new Color(220, 30, 45, 75));
+                g.fillOval(camera.screenX(tr.x) - 10, camera.screenY(tr.y) + 42, GameConfig.TILE_SIZE + 20, 26);
+            }
             if (frame != null) {
                 if (vis.forcedWidth > 0 && vis.forcedHeight > 0) {
-                    g.drawImage(frame, sx, sy, vis.forcedWidth, vis.forcedHeight, null);
+                    g.drawImage(frame, sx, sy + bounceY, vis.forcedWidth, vis.forcedHeight, null);
                 } else {
-                    g.drawImage(frame, sx, sy, null);
+                    g.drawImage(frame, sx, sy + bounceY, null);
                 }
             }
 

@@ -39,6 +39,7 @@ import com.javar.systems.InteractionAndTriggerSystem;
 import com.javar.systems.MovementCollisionSystem;
 import com.javar.systems.PlayerInputSystem;
 import com.javar.systems.ProjectileSystem;
+import com.javar.systems.SpawnSystem;
 import com.javar.ui.MiniWindow;
 import com.javar.ui.UiContext;
 import com.javar.ui.UiWindowManager;
@@ -115,6 +116,7 @@ public final class GameEngine implements Runnable {
         world.registerSystem(UpdatePhase.COMBAT, new ProjectileSystem());
         world.registerSystem(UpdatePhase.CONDITIONS, new ConditionSystem());
         world.registerSystem(UpdatePhase.EFFECTS, new EffectAndDeathSystem());
+        world.registerSystem(UpdatePhase.LIFECYCLE, new SpawnSystem());
         world.registerSystem(UpdatePhase.CAMERA, new CameraSystem());
     }
 

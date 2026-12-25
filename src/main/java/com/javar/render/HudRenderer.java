@@ -8,6 +8,7 @@ import com.javar.components.ConditionSet;
 import com.javar.components.Equipment;
 import com.javar.components.Identity;
 import com.javar.components.Inventory;
+import com.javar.components.MonsterMeta;
 import com.javar.components.PlayerTag;
 import com.javar.components.Stats;
 import com.javar.components.Transform;
@@ -74,6 +75,7 @@ public final class HudRenderer {
         drawPlayerFrame(g, ctx.assets, identity, playerTag, stats, inv, app, equip);
         drawActiveConditions(g, conds);
         drawTargetFrame(g, world, session, mx, my);
+        drawBossHealthBar(g, world, session);
         drawSpellActionBar(g, world, session, playerId, ctx.audio, mx, my);
 
         // Render all docked & floating draggable MiniWindows (Equipment, Backpacks, Battle List, Skills, ...)
@@ -178,6 +180,39 @@ public final class HudRenderer {
         g.fillRoundRect(clr.x, clr.y, clr.width, clr.height, 6, 6);
         g.setColor(Color.WHITE);
         g.drawString("×", clr.x + 8, clr.y + 16);
+    }
+
+    private void drawBossHealthBar(Graphics2D g, World world, SessionState session) {
+        Transform pTr = world.get(session.playerEntityId, Transform.class);
+        if (pTr == null) {
+            return;
+        }
+        final int[] bossId = {EntityId.INVALID};
+        world.forEach(MonsterMeta.class, Stats.class, Transform.class, (id, meta, st, tr) -> {
+            if (!meta.isBoss || st.health <= 0) {
+                return;
+            }
+            if (Math.hypot(tr.x - pTr.x, tr.y - pTr.y) <= 580.0) {
+                bossId[0] = id;
+            }
+        });
+        if (!EntityId.isValid(bossId[0])) {
+            return;
+        }
+        Identity bIdent = world.require(bossId[0], Identity.class);
+        Stats bStats = world.require(bossId[0], Stats.class);
+
+        int w = 460;
+        int h = 50;
+        int x = UiLayout.SIDEBAR_X / 2 - w / 2;
+        int y = EntityId.isValid(session.lockedTargetId) ? 86 : 16;
+        UiStyle.drawPanel(g, x, y, w, h, new Color(230, 45, 60));
+
+        g.setFont(LABEL_FONT);
+        UiStyle.drawCenteredShadowText(g, "☠  " + bIdent.name.toUpperCase() + "  ☠", x + w / 2, y + 19, LABEL_FONT, new Color(255, 115, 120));
+        UiStyle.drawBar(g, x + 14, y + 26, w - 28, 16, bStats.healthRatio(), new Color(215, 35, 50), new Color(35, 12, 18));
+        g.setFont(TINY_FONT);
+        UiStyle.drawCenteredShadowText(g, bStats.health + " / " + bStats.effectiveMaxHealth() + " HP", x + w / 2, y + 38, TINY_FONT, Color.WHITE);
     }
 
     private void drawActiveConditions(Graphics2D g, ConditionSet conds) {

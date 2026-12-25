@@ -8,6 +8,7 @@ import com.javar.components.ConditionType;
 import com.javar.components.Equipment;
 import com.javar.components.Faction;
 import com.javar.components.Identity;
+import com.javar.components.MonsterMeta;
 import com.javar.components.PlayerTag;
 import com.javar.components.Projectile;
 import com.javar.components.SpellEffect;
@@ -76,6 +77,42 @@ public final class CombatSystem implements GameSystem {
         });
 
         processTargetLockedAutoAttack(world, session);
+        processBossSpecials(world, session, dt);
+    }
+
+    private void processBossSpecials(World world, SessionState session, double dt) {
+        int playerId = session.playerEntityId;
+        if (!world.isAlive(playerId)) {
+            return;
+        }
+        Transform pTr = world.get(playerId, Transform.class);
+        if (pTr == null) {
+            return;
+        }
+
+        world.forEach(MonsterMeta.class, Transform.class, Stats.class, (bossId, meta, bTr, bStats) -> {
+            if (!meta.isBoss || bStats.health <= 0) {
+                return;
+            }
+            double dist = Math.hypot(pTr.x - bTr.x, pTr.y - bTr.y);
+            if (dist > 340.0) {
+                return;
+            }
+            meta.bossSpecialCooldown -= dt;
+            if (meta.bossSpecialCooldown <= 0) {
+                meta.bossSpecialCooldown = 6.0;
+                EntitySpawners.addCondition(world, bossId, ConditionInstance.haste(35, 3.5));
+                EntitySpawners.spawnSpellEffect(world, SpellEffect.Kind.INFERNO_NOVA,
+                        bTr.x + GameConfig.TILE_SIZE * 0.5, bTr.y + GameConfig.TILE_SIZE * 0.5,
+                        0.55, 130, new Color(210, 30, 45), new Color(255, 125, 125), -1);
+                EntitySpawners.spawnFloatingText(world, "BLOODMOON HOWL!", new Color(255, 65, 80), bTr.x - 16, bTr.y - 24);
+                world.events().emit(new GameplayEvents.SoundEvent(SoundId.SFX_BURNING));
+                if (dist <= 130.0) {
+                    applyHit(world, bossId, playerId, (int) Math.round(bStats.effectiveAttack() * 1.25), true);
+                    EntitySpawners.addCondition(world, playerId, new ConditionInstance(ConditionType.BLEEDING, 2, 7, 1.5, 4.5, -1));
+                }
+            }
+        });
     }
 
     private void processTargetLockedAutoAttack(World world, SessionState session) {
@@ -398,6 +435,30 @@ public final class CombatSystem implements GameSystem {
             }
         }
 
+        // Enemy ranged archers (e.g. Bandit Archer) fire arrows at the player!
+        if (atkIdentity.faction == Faction.MONSTER) {
+            MonsterMeta meta = world.get(attackerId, MonsterMeta.class);
+            if (meta != null && meta.rangedArcher) {
+                SessionState session = world.requireResource(SessionState.class);
+                Transform pTr = world.isAlive(session.playerEntityId)
+                        ? world.get(session.playerEntityId, Transform.class)
+                        : null;
+                if (pTr != null) {
+                    combat.attackCooldown = atkStats.attackInterval;
+                    double sx = tr.x + GameConfig.TILE_SIZE * 0.5;
+                    double sy = tr.y + GameConfig.TILE_SIZE * 0.5;
+                    double ang = Math.atan2((pTr.y + 32) - sy, (pTr.x + 32) - sx);
+                    EntitySpawners.spawnProjectile(
+                            world, Projectile.Kind.ARROW, attackerId, Faction.MONSTER,
+                            sx, sy, Math.cos(ang) * 430.0, Math.sin(ang) * 430.0,
+                            320.0, atkStats.effectiveAttack(), false, false, false, false
+                    );
+                    world.events().emit(new GameplayEvents.SoundEvent(SoundId.SFX_PARRY));
+                    return;
+                }
+            }
+        }
+
         combat.attackCooldown = atkStats.attackInterval;
 
         double slashX = tr.x + tr.facing.dx() * (GameConfig.TILE_SIZE * 0.55);
@@ -529,6 +590,18 @@ public final class CombatSystem implements GameSystem {
         if (targetCombat != null) {
             targetCombat.hitFlashTimer = 0.16;
             targetCombat.invulnerableTimer = targetIdComp != null && targetIdComp.faction == Faction.PLAYER ? 0.55 : 0.12;
+        }
+
+        // Apply monster on-hit elemental/bleed conditions (Venom Slime Poison, Magma Slime Fire, Wolf/Boss Bleed)
+        MonsterMeta atkMeta = world.get(attackerId, MonsterMeta.class);
+        if (atkMeta != null && atkMeta.onHitCondition != null) {
+            switch (atkMeta.onHitCondition) {
+                case POISON -> EntitySpawners.addCondition(world, targetId, ConditionInstance.poison(6, 1.8, 5.5));
+                case FIRE -> EntitySpawners.addCondition(world, targetId, ConditionInstance.fire(7, 1.6, 5.0));
+                case BLEEDING -> EntitySpawners.addCondition(world, targetId, new ConditionInstance(ConditionType.BLEEDING, 1, 6, 1.5, 4.5, -1));
+                default -> {
+                }
+            }
         }
 
         Color popupColor = (targetIdComp != null && targetIdComp.faction == Faction.PLAYER)

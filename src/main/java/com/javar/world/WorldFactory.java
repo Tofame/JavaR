@@ -26,6 +26,7 @@ import com.javar.engine.SessionState;
 import com.javar.items.ItemInstance;
 import com.javar.items.ItemRegistry;
 import com.javar.systems.EntitySpawners;
+import com.javar.systems.SpawnSystem;
 
 /**
  * Factory populating an ECS {@link World} with the player, NPCs, monsters, interactive objects, and triggers.
@@ -48,6 +49,7 @@ public final class WorldFactory {
         world.clearEntities();
         SessionState session = world.requireResource(SessionState.class);
         session.triggers.clear();
+        session.spawnZones.clear();
         session.canTriggerEvent = true;
 
         int playerId = spawnPlayer(world, playerName, characterClass, bodyIndex, hairIndex, clothIndex, legsIndex, outfitColors);
@@ -68,13 +70,25 @@ public final class WorldFactory {
         spawnNpc(world, "Old Guardian", "characters/HugeBandit.png", 15, 21,
                 "Welcome to JavaR 2.0, adventurer!\nDrag window titlebars to float or dock them on the right.",
                 "Click a monster (or press Tab) to target-lock & auto-attack.\nUse F1-F6 for spells/potions, or Right-Click slots to rebind!",
-                "Check nearby Treasure Chests by clicking them or pressing Enter\nfor keys, elemental arrows, and gear!");
+                "Beware the wilds: Wolves prowl the west, Bandits camp to the east,\nand Fenrir the Bloodmoon Werewolf Boss lurks far southeast (42, 42)!");
 
-        // Monsters (Slimes scattered around the eastern/southern meadows)
-        spawnSlime(world, "Forest Slime", 20, 25, 65, 9, 2, 40, 18);
-        spawnSlime(world, "Venom Slime", 25, 23, 85, 12, 3, 55, 25);
-        spawnSlime(world, "Elder Slime", 29, 19, 120, 15, 4, 85, 40);
-        spawnSlime(world, "Meadow Slime", 18, 28, 65, 9, 2, 40, 18);
+        // Region-based Spawn Zones (automatically respawn slain monsters!)
+        session.spawnZones.add(new SpawnZone("slime_emerald", "emerald_slime", 20, 26, 3, 3, 12.0));
+        session.spawnZones.add(new SpawnZone("slime_venom", "venom_slime", 26, 24, 3, 2, 15.0));
+        session.spawnZones.add(new SpawnZone("slime_magma", "magma_slime", 30, 20, 3, 2, 18.0));
+
+        session.spawnZones.add(new SpawnZone("wolf_north", "timber_wolf", 11, 14, 3, 3, 18.0));
+        session.spawnZones.add(new SpawnZone("wolf_west", "timber_wolf", 10, 29, 3, 2, 18.0));
+        session.spawnZones.add(new SpawnZone("dire_wolves", "dire_wolf", 8, 36, 3, 2, 24.0));
+
+        session.spawnZones.add(new SpawnZone("bandit_melee", "bandit_cutthroat", 34, 15, 3, 3, 22.0));
+        session.spawnZones.add(new SpawnZone("bandit_archers", "bandit_archer", 36, 19, 3, 2, 22.0));
+
+        // Far Southeast Bloodmoon Lair: Alpha Werewolf Boss (1,250 HP) + Dire Wolf bodyguards
+        session.spawnZones.add(new SpawnZone("boss_guards", "dire_wolf", 40, 41, 2, 2, 45.0));
+        session.spawnZones.add(new SpawnZone("werewolf_lair", "werewolf_boss", 42, 42, 1, 1, 90.0));
+
+        SpawnSystem.populateInitialSpawns(world, session);
 
         // Interactive Objects
         spawnDoor(world, 26, 18);
@@ -197,26 +211,6 @@ public final class WorldFactory {
         vis.offsetY = -20;
         world.add(id, new AiBrain(AiBrain.Behavior.WANDER, x, y, 0, 180));
         world.add(id, new Dialogue(dialogues));
-        return id;
-    }
-
-    private static int spawnSlime(World world, String name, int col, int row, int hp, int atk, int def, int xp, int gold) {
-        int id = world.createEntity();
-        double x = col * GameConfig.TILE_SIZE;
-        double y = row * GameConfig.TILE_SIZE;
-
-        world.add(id, new Identity(name, Faction.MONSTER, true, true, false));
-        world.add(id, new Transform(x, y, Direction.DOWN));
-        world.add(id, new Velocity(105.0));
-        world.add(id, new Collider(18, 28, 28, 24, true));
-        world.add(id, new Stats(hp, 0, atk, def, 1.3));
-        CombatState combat = world.add(id, new CombatState());
-        combat.attackRange = 54;
-        combat.xpReward = xp;
-        combat.goldReward = gold;
-        world.add(id, new ConditionSet());
-        world.add(id, new SpriteVisual("monsters/slime.png", true));
-        world.add(id, new AiBrain(AiBrain.Behavior.CHASE_AND_ATTACK, x, y, 250.0, 420.0));
         return id;
     }
 

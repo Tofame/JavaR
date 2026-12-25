@@ -5,6 +5,7 @@ import com.javar.components.Faction;
 import com.javar.components.FloatingText;
 import com.javar.components.Identity;
 import com.javar.components.Inventory;
+import com.javar.components.MonsterMeta;
 import com.javar.components.SpellEffect;
 import com.javar.components.Stats;
 import com.javar.components.Transform;
@@ -99,20 +100,27 @@ public final class EffectAndDeathSystem implements GameSystem {
 
         if (pInv != null) {
             pInv.gold += goldGain;
-            double roll = ThreadLocalRandom.current().nextDouble();
-            ItemInstance drop = null;
-            if (roll < 0.30) {
-                drop = new ItemInstance(ItemRegistry.get("steel_arrows"), 15);
-            } else if (roll < 0.55) {
-                drop = new ItemInstance(ItemRegistry.get("health_potion"), 1);
-            } else if (roll < 0.72) {
-                drop = new ItemInstance(ItemRegistry.get("flaming_arrows"), 10);
-            } else if (roll < 0.85) {
-                drop = new ItemInstance(ItemRegistry.get("hunters_ring"), 1);
-            }
-            if (drop != null && monsterTr != null) {
-                // Drop visible loot right on the ground where the monster died!
-                EntitySpawners.spawnGroundItem(world, drop, monsterTr.x + 12, monsterTr.y + 12);
+            MonsterMeta meta = world.get(monsterId, MonsterMeta.class);
+            if (meta != null && meta.guaranteedLootId != null && monsterTr != null) {
+                EntitySpawners.spawnGroundItem(world, new ItemInstance(ItemRegistry.get(meta.guaranteedLootId), 1), monsterTr.x + 8, monsterTr.y + 8);
+                EntitySpawners.spawnGroundItem(world, new ItemInstance(ItemRegistry.get("flaming_arrows"), 30), monsterTr.x + 36, monsterTr.y + 18);
+                EntitySpawners.spawnFloatingText(world, "BOSS SLAIN!", new Color(255, 210, 65), monsterTr.x - 16, monsterTr.y - 26);
+                world.events().emit(new GameplayEvents.SoundEvent(SoundId.SFX_FANFARE));
+            } else {
+                double roll = ThreadLocalRandom.current().nextDouble();
+                ItemInstance drop = null;
+                if (roll < 0.30) {
+                    drop = new ItemInstance(ItemRegistry.get("steel_arrows"), 15);
+                } else if (roll < 0.55) {
+                    drop = new ItemInstance(ItemRegistry.get("health_potion"), 1);
+                } else if (roll < 0.72) {
+                    drop = new ItemInstance(ItemRegistry.get("flaming_arrows"), 10);
+                } else if (roll < 0.85) {
+                    drop = new ItemInstance(ItemRegistry.get("hunters_ring"), 1);
+                }
+                if (drop != null && monsterTr != null) {
+                    EntitySpawners.spawnGroundItem(world, drop, monsterTr.x + 12, monsterTr.y + 12);
+                }
             }
         }
 
