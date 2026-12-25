@@ -37,6 +37,13 @@ import com.javar.systems.InteractionAndTriggerSystem;
 import com.javar.systems.MovementCollisionSystem;
 import com.javar.systems.PlayerInputSystem;
 import com.javar.systems.ProjectileSystem;
+import com.javar.ui.MiniWindow;
+import com.javar.ui.UiContext;
+import com.javar.ui.UiWindowManager;
+import com.javar.ui.windows.BattleListWindow;
+import com.javar.ui.windows.ContainerWindow;
+import com.javar.ui.windows.EquipmentWindow;
+import com.javar.ui.windows.SkillsWindow;
 import com.javar.world.TileMap;
 import com.javar.world.WorldFactory;
 
@@ -71,6 +78,8 @@ public final class GameEngine implements Runnable {
     private final WorldRenderer worldRenderer = new WorldRenderer();
     private final HudRenderer hudRenderer = new HudRenderer();
     private final ScreenRenderer screenRenderer = new ScreenRenderer();
+    private final UiWindowManager uiWindows = new UiWindowManager();
+    private final UiContext uiContext = new UiContext(world, assets, audio, session, camera, input, settings, uiWindows);
 
     // Character creator draft state
     private final Appearance draftAppearance = new Appearance(0, 1, 1, 1, OutfitColors.DEFAULT);
@@ -213,7 +222,12 @@ public final class GameEngine implements Runnable {
                     return;
                 }
                 if (input.consumePressed(KeyEvent.VK_I)) {
-                    toggleBackpackPanel();
+                    toggleEquippedBackpackWindow();
+                    input.clearJustPressed();
+                    return;
+                }
+                if (input.consumePressed(KeyEvent.VK_K)) {
+                    toggleSkillsWindow();
                     input.clearJustPressed();
                     return;
                 }
@@ -263,11 +277,11 @@ public final class GameEngine implements Runnable {
             case CLASS_SELECTION -> screenRenderer.drawClassSelection(g, assets, session, input);
             case PLAYING -> {
                 worldRenderer.render(g, world, assets);
-                hudRenderer.render(g, world, assets, audio, currentFps);
+                hudRenderer.render(g, uiContext, currentFps);
             }
             case DIALOGUE -> {
                 worldRenderer.render(g, world, assets);
-                hudRenderer.render(g, world, assets, audio, currentFps);
+                hudRenderer.render(g, uiContext, currentFps);
                 screenRenderer.drawDialogue(g, assets, session);
             }
             case INVENTORY -> {
@@ -284,7 +298,7 @@ public final class GameEngine implements Runnable {
             }
             case PAUSED -> {
                 worldRenderer.render(g, world, assets);
-                hudRenderer.render(g, world, assets, audio, currentFps);
+                hudRenderer.render(g, uiContext, currentFps);
                 screenRenderer.drawPauseOverlay(g, assets, input);
             }
             case GAME_OVER -> {
@@ -349,19 +363,32 @@ public final class GameEngine implements Runnable {
         audio.playSfx(SoundId.SFX_CURSOR);
     }
 
-    private void toggleBackpackPanel() {
+    private void toggleEquippedBackpackWindow() {
         int playerId = session.playerEntityId;
         Equipment equip = world.isAlive(playerId) ? world.get(playerId, Equipment.class) : null;
         ItemInstance pack = equip != null ? equip.get(EquipmentSlot.BACK) : null;
-        if (session.backpackPanelOpen) {
-            session.backpackPanelOpen = false;
-        } else if (pack != null && pack.isContainer()) {
-            if (session.openContainerStack.isEmpty()) {
-                session.openContainerStack.push(pack);
+        if (pack != null && pack.isContainer()) {
+            String winId = ContainerWindow.windowIdFor(pack);
+            MiniWindow existing = uiWindows.findById(winId);
+            if (existing != null && existing.isVisible()) {
+                uiWindows.removeWindow(winId);
+                audio.playSfx(SoundId.SFX_CURSOR);
+            } else {
+                EquipmentWindow.openContainerWindow(pack, uiContext);
             }
-            session.backpackPanelOpen = true;
         }
-        audio.playSfx(SoundId.SFX_CURSOR);
+    }
+
+    private void toggleSkillsWindow() {
+        MiniWindow skills = uiWindows.findById("skills");
+        if (skills != null) {
+            skills.setVisible(!skills.isVisible());
+            if (skills.isVisible()) {
+                uiWindows.bringToFront(skills);
+            }
+            uiWindows.layoutDockedWindows();
+            audio.playSfx(SoundId.SFX_CURSOR);
+        }
     }
 
     private void handlePlayingMouseClicks() {
@@ -369,10 +396,11 @@ public final class GameEngine implements Runnable {
         if (!world.isAlive(playerId)) {
             return;
         }
-        Equipment equip = world.get(playerId, Equipment.class);
-        Stats stats = world.get(playerId, Stats.class);
 
-        if (session.drag.hasPayload()) {
+        // Update active window drag OR item drag
+        if (uiWindows.isDraggingAnyWindow()) {
+            uiWindows.updateDragging(input.mouseX(), input.mouseY());
+        } else if (session.drag.hasPayload()) {
             session.drag.updateMouse(input.mouseX(), input.mouseY());
         }
 
@@ -387,48 +415,27 @@ public final class GameEngine implements Runnable {
                     return;
                 }
             }
-            // Right-click on Equipment Doll slot -> open backpack or dye worn gear
-            if (equip != null) {
-                for (EquipmentSlot slot : UiLayout.DOLL_SLOT_ORDER) {
-                    Rectangle r = UiLayout.SIDEBAR_DOLL_SLOTS.get(slot);
-                    if (r != null && r.contains(rightClick)) {
-                        if (slot == EquipmentSlot.BACK) {
-                            toggleBackpackPanel();
-                        } else {
-                            dyeEquippedSlot(playerId, equip, slot);
-                        }
-                        return;
-                    }
-                }
+            if (uiWindows.handleRightPress(rightClick.x, rightClick.y, uiContext)) {
+                return;
             }
-            // Right-click on Backpack item -> open nested bag / drink potion / quick-equip
-            ItemInstance openBag = session.backpackPanelOpen ? session.openContainerStack.peek() : null;
-            if (openBag != null && openBag.isContainer()) {
-                int cap = Math.min(openBag.containerCapacity(), UiLayout.SIDEBAR_BAG_SLOTS.length);
-                for (int i = 0; i < cap; i++) {
-                    if (UiLayout.SIDEBAR_BAG_SLOTS[i].contains(rightClick)) {
-                        handleRightClickBagSlot(playerId, openBag, i, equip, stats);
-                        return;
-                    }
-                }
-            }
-            // Right-click on a monster in world toggles target lock
-            if (rightClick.x < UiLayout.SIDEBAR_X) {
-                int clickedMonster = findMonsterAtScreenPoint(rightClick.x, rightClick.y);
-                if (EntityId.isValid(clickedMonster)) {
-                    session.lockedTargetId = (session.lockedTargetId == clickedMonster) ? EntityId.INVALID : clickedMonster;
-                    audio.playSfx(SoundId.SFX_CURSOR);
-                    return;
-                }
+            int clickedMonster = findMonsterAtScreenPoint(rightClick.x, rightClick.y);
+            if (EntityId.isValid(clickedMonster)) {
+                session.lockedTargetId = (session.lockedTargetId == clickedMonster) ? EntityId.INVALID : clickedMonster;
+                audio.playSfx(SoundId.SFX_CURSOR);
+                return;
             }
         }
 
-        // --- Left-mouse PRESS (starts drag payload or immediate UI button) ---
+        // --- Left-mouse PRESS ---
         Point press = input.consumeLeftClick();
         if (press != null) {
             if (EntityId.isValid(session.lockedTargetId) && UiLayout.TARGET_CLEAR_BTN.contains(press)) {
                 session.lockedTargetId = EntityId.INVALID;
                 audio.playSfx(SoundId.SFX_CURSOR);
+                return;
+            }
+            if (UiLayout.HUD_BTN_STATS.contains(press)) {
+                toggleSkillsWindow();
                 return;
             }
             if (UiLayout.HUD_BTN_MUTE.contains(press)) {
@@ -441,30 +448,8 @@ public final class GameEngine implements Runnable {
                 openOptions(GameState.PLAYING);
                 return;
             }
-            if (session.backpackPanelOpen) {
-                if (session.openContainerStack.size() > 1 && UiLayout.BAG_BTN_UP.contains(press)) {
-                    session.openContainerStack.pop();
-                    audio.playSfx(SoundId.SFX_CURSOR);
-                    return;
-                }
-                if (UiLayout.BAG_BTN_CLOSE.contains(press)) {
-                    session.backpackPanelOpen = false;
-                    audio.playSfx(SoundId.SFX_CURSOR);
-                    return;
-                }
-            }
 
-            // Battle List click -> target lock
-            for (int i = 0; i < session.battleListEntries.size(); i++) {
-                if (UiLayout.BATTLE_LIST_ROWS[i].contains(press)) {
-                    int targetId = session.battleListEntries.get(i);
-                    session.lockedTargetId = (session.lockedTargetId == targetId) ? EntityId.INVALID : targetId;
-                    audio.playSfx(SoundId.SFX_CURSOR);
-                    return;
-                }
-            }
-
-            // Begin drag from Action Bar slot
+            // Action bar press -> begins drag or click
             for (int i = 0; i < UiLayout.SPELL_BAR_SLOTS.length; i++) {
                 if (UiLayout.SPELL_BAR_SLOTS[i].contains(press)) {
                     session.drag.beginActionBar(i, press.x, press.y);
@@ -472,37 +457,13 @@ public final class GameEngine implements Runnable {
                 }
             }
 
-            // Begin drag from Equipment Doll slot
-            if (equip != null) {
-                for (EquipmentSlot slot : UiLayout.DOLL_SLOT_ORDER) {
-                    Rectangle r = UiLayout.SIDEBAR_DOLL_SLOTS.get(slot);
-                    if (r != null && r.contains(press)) {
-                        ItemInstance worn = equip.get(slot);
-                        if (worn != null) {
-                            session.drag.beginEquip(slot, worn, press.x, press.y);
-                        }
-                        return;
-                    }
-                }
+            // Modular draggable/dockable MiniWindows handle clicks top-to-bottom
+            if (uiWindows.handleLeftPress(press.x, press.y, uiContext)) {
+                return;
             }
 
-            // Begin drag from Backpack slot
-            ItemInstance openBag = session.backpackPanelOpen ? session.openContainerStack.peek() : null;
-            if (openBag != null && openBag.isContainer()) {
-                int cap = Math.min(openBag.containerCapacity(), UiLayout.SIDEBAR_BAG_SLOTS.length);
-                for (int i = 0; i < cap; i++) {
-                    if (UiLayout.SIDEBAR_BAG_SLOTS[i].contains(press)) {
-                        ItemInstance inBag = openBag.slotAt(i);
-                        if (inBag != null) {
-                            session.drag.beginBag(i, inBag, press.x, press.y);
-                        }
-                        return;
-                    }
-                }
-            }
-
-            // World click (left of sidebar): Ground Item drag/pickup OR Monster target lock
-            if (press.x < UiLayout.SIDEBAR_X) {
+            // World click: Ground Item drag/pickup OR Monster target lock
+            if (press.x < UiWindowManager.SIDEBAR_X) {
                 int groundId = findGroundItemAtScreenPoint(press.x, press.y, playerId);
                 if (EntityId.isValid(groundId)) {
                     GroundItem gi = world.get(groundId, GroundItem.class);
@@ -519,48 +480,21 @@ public final class GameEngine implements Runnable {
             }
         }
 
-        // --- Left-mouse RELEASE (completes drag-and-drop or fires click action) ---
+        // --- Left-mouse RELEASE ---
         InputState.DragRelease release = input.consumeLeftRelease();
-        if (release != null && session.drag.hasPayload()) {
-            completeDragOrClick(playerId, equip, release);
-            session.drag.clear();
-        }
-    }
-
-    private void handleRightClickBagSlot(int playerId, ItemInstance openBag, int idx, Equipment equip, Stats stats) {
-        ItemInstance item = openBag.slotAt(idx);
-        if (item == null) {
-            return;
-        }
-        if (item.isContainer()) {
-            session.openContainerStack.push(item);
-            audio.playSfx(SoundId.SFX_CURSOR);
-        } else if (item.definition().isConsumable() && stats != null) {
-            int healed = stats.heal(item.definition().healAmount());
-            int mana = stats.restoreMana(item.definition().manaRestore());
-            if (healed > 0 || mana > 0) {
-                item.addQuantity(-1);
-                if (item.quantity() <= 0) {
-                    openBag.setSlot(idx, null);
-                }
-                Transform tr = world.get(playerId, Transform.class);
-                if (tr != null) {
-                    if (healed > 0) EntitySpawners.spawnFloatingText(world, "+" + healed + " HP", new Color(80, 235, 110), tr.x + 20, tr.y);
-                    if (mana > 0) EntitySpawners.spawnFloatingText(world, "+" + mana + " MP", new Color(90, 165, 255), tr.x + 20, tr.y - 16);
-                }
-                audio.playSfx(SoundId.SFX_POWERUP);
+        if (release != null) {
+            if (uiWindows.endWindowDrag()) {
+                return;
             }
-        } else if (item.definition().isEquippable() && equip != null) {
-            ItemInstance prev = equip.equip(item);
-            openBag.setSlot(idx, prev);
-            EntitySpawners.syncEquipment(world, playerId);
-            audio.playSfx(SoundId.SFX_UNLOCK);
+            if (session.drag.hasPayload()) {
+                completeDragOrClick(playerId, release);
+                session.drag.clear();
+            }
         }
     }
 
-    private void completeDragOrClick(int playerId, Equipment equip, InputState.DragRelease rel) {
+    private void completeDragOrClick(int playerId, InputState.DragRelease rel) {
         DragState drag = session.drag;
-        ItemInstance openBag = session.backpackPanelOpen ? session.openContainerStack.peek() : null;
 
         // 1. Short click (not dragged)
         if (!drag.dragging) {
@@ -574,14 +508,13 @@ public final class GameEngine implements Runnable {
                     }
                 }
                 case EQUIP_SLOT -> {
-                    if (drag.equipSlot == EquipmentSlot.BACK) {
-                        toggleBackpackPanel();
+                    if (drag.equipSlot == EquipmentSlot.BACK && drag.item != null && drag.item.isContainer()) {
+                        EquipmentWindow.openContainerWindow(drag.item, uiContext);
                     }
                 }
                 case BAG_SLOT -> {
                     if (drag.item != null && drag.item.isContainer()) {
-                        session.openContainerStack.push(drag.item);
-                        audio.playSfx(SoundId.SFX_CURSOR);
+                        EquipmentWindow.openContainerWindow(drag.item, uiContext);
                     }
                 }
                 case GROUND_ITEM -> {
@@ -601,7 +534,6 @@ public final class GameEngine implements Runnable {
         // 2. Real Drag-and-Drop!
         Point drop = new Point(rel.endX(), rel.endY());
 
-        // Action Bar -> Action Bar swap
         if (drag.source == DragState.Source.ACTION_BAR) {
             for (int i = 0; i < UiLayout.SPELL_BAR_SLOTS.length; i++) {
                 if (UiLayout.SPELL_BAR_SLOTS[i].contains(drop)) {
@@ -617,7 +549,7 @@ public final class GameEngine implements Runnable {
             return;
         }
 
-        // Item -> Action Bar slot (assigns consumable to hotkey!)
+        // Item -> Action Bar slot
         for (int i = 0; i < UiLayout.SPELL_BAR_SLOTS.length; i++) {
             if (UiLayout.SPELL_BAR_SLOTS[i].contains(drop)) {
                 if (drag.item.definition().isConsumable()) {
@@ -628,73 +560,13 @@ public final class GameEngine implements Runnable {
             }
         }
 
-        // Item -> Equipment Doll slot
-        if (equip != null) {
-            for (EquipmentSlot targetSlot : UiLayout.DOLL_SLOT_ORDER) {
-                Rectangle r = UiLayout.SIDEBAR_DOLL_SLOTS.get(targetSlot);
-                if (r != null && r.contains(drop)) {
-                    if (drag.item.definition().slot() != targetSlot) {
-                        audio.playSfx(SoundId.SFX_BLOCKED);
-                        return;
-                    }
-                    if (drag.source == DragState.Source.EQUIP_SLOT && drag.equipSlot == targetSlot) {
-                        return;
-                    }
-                    ItemInstance displaced = equip.equip(drag.item);
-                    placeDisplacedOrClearSource(drag, openBag, displaced);
-                    EntitySpawners.syncEquipment(world, playerId);
-                    audio.playSfx(SoundId.SFX_UNLOCK);
-                    return;
-                }
-            }
-        }
-
-        // Item -> Open Backpack Container slot
-        if (openBag != null && openBag.isContainer()) {
-            int cap = Math.min(openBag.containerCapacity(), UiLayout.SIDEBAR_BAG_SLOTS.length);
-            for (int i = 0; i < cap; i++) {
-                if (UiLayout.SIDEBAR_BAG_SLOTS[i].contains(drop)) {
-                    if (drag.source == DragState.Source.BAG_SLOT && drag.slotIndex == i) {
-                        return;
-                    }
-                    if (drag.item == openBag) {
-                        audio.playSfx(SoundId.SFX_BLOCKED);
-                        return;
-                    }
-                    ItemInstance targetExisting = openBag.slotAt(i);
-                    // Dropping an item onto a nested backpack puts it INSIDE that nested bag!
-                    if (targetExisting != null && targetExisting.isContainer() && targetExisting != drag.item) {
-                        if (targetExisting.addToContainer(drag.item)) {
-                            removeItemFromDragSource(drag, equip, openBag);
-                            EntitySpawners.syncEquipment(world, playerId);
-                            audio.playSfx(SoundId.SFX_CURSOR);
-                        }
-                        return;
-                    }
-                    // Merge identical stackables
-                    if (targetExisting != null
-                            && targetExisting.definition().stackable()
-                            && targetExisting.definition().id().equals(drag.item.definition().id())) {
-                        targetExisting.addQuantity(drag.item.quantity());
-                        removeItemFromDragSource(drag, equip, openBag);
-                        EntitySpawners.syncEquipment(world, playerId);
-                        audio.playSfx(SoundId.SFX_CURSOR);
-                        return;
-                    }
-                    // Place/swap into bag slot
-                    openBag.setSlot(i, drag.item);
-                    placeDisplacedOrClearSource(drag, openBag, targetExisting);
-                    if (drag.source == DragState.Source.EQUIP_SLOT) {
-                        EntitySpawners.syncEquipment(world, playerId);
-                    }
-                    audio.playSfx(SoundId.SFX_CURSOR);
-                    return;
-                }
-            }
+        // Item -> Any MiniWindow (EquipmentWindow, any open ContainerWindow, etc.)
+        if (uiWindows.handleItemDrop(drop.x, drop.y, uiContext)) {
+            return;
         }
 
         // Item -> Dropped onto the Game World Map!
-        if (drop.x < UiLayout.SIDEBAR_X) {
+        if (!uiWindows.isPointOverAnyWindow(drop.x, drop.y) && drop.x < UiWindowManager.SIDEBAR_X) {
             Transform pTr = world.get(playerId, Transform.class);
             if (pTr == null) {
                 return;
@@ -717,70 +589,14 @@ public final class GameEngine implements Runnable {
                     gTr.y = targetWorldY;
                 }
             } else {
-                removeItemFromDragSource(drag, equip, openBag);
-                if (drag.item == openBag) {
-                    session.openContainerStack.clear();
-                    session.backpackPanelOpen = false;
+                ContainerWindow.finishDragSourceTransfer(drag, null, uiContext);
+                if (drag.item.isContainer()) {
+                    uiWindows.removeWindow(ContainerWindow.windowIdFor(drag.item));
                 }
                 EntitySpawners.spawnGroundItem(world, drag.item, targetWorldX, targetWorldY);
                 EntitySpawners.syncEquipment(world, playerId);
             }
             audio.playSfx(SoundId.SFX_CURSOR);
-        }
-    }
-
-    private void removeItemFromDragSource(DragState drag, Equipment equip, ItemInstance openBag) {
-        switch (drag.source) {
-            case EQUIP_SLOT -> {
-                if (equip != null && drag.equipSlot != null) {
-                    equip.unequip(drag.equipSlot);
-                }
-            }
-            case BAG_SLOT -> {
-                if (openBag != null) {
-                    openBag.setSlot(drag.slotIndex, null);
-                }
-            }
-            case GROUND_ITEM -> {
-                if (world.isAlive(drag.groundEntityId)) {
-                    world.destroyEntity(drag.groundEntityId);
-                }
-            }
-            default -> {
-            }
-        }
-    }
-
-    private void placeDisplacedOrClearSource(DragState drag, ItemInstance openBag, ItemInstance displaced) {
-        switch (drag.source) {
-            case BAG_SLOT -> {
-                if (openBag != null) {
-                    openBag.setSlot(drag.slotIndex, displaced);
-                }
-            }
-            case EQUIP_SLOT -> {
-                Equipment equip = world.get(session.playerEntityId, Equipment.class);
-                if (equip != null && drag.equipSlot != null) {
-                    equip.unequip(drag.equipSlot);
-                    if (displaced != null) {
-                        if (displaced.definition().slot() == drag.equipSlot) {
-                            equip.equip(displaced);
-                        } else {
-                            EntitySpawners.givePlayerItem(world, session.playerEntityId, displaced);
-                        }
-                    }
-                }
-            }
-            case GROUND_ITEM -> {
-                if (world.isAlive(drag.groundEntityId)) {
-                    world.destroyEntity(drag.groundEntityId);
-                }
-                if (displaced != null) {
-                    EntitySpawners.givePlayerItem(world, session.playerEntityId, displaced);
-                }
-            }
-            default -> {
-            }
         }
     }
 
@@ -1395,7 +1211,7 @@ public final class GameEngine implements Runnable {
         clock.reset();
         session.lockedTargetId = EntityId.INVALID;
         session.actionBar.populateDefaults(chosenClass);
-        WorldFactory.populateWorld(
+        int playerId = WorldFactory.populateWorld(
                 world,
                 "Tofame",
                 chosenClass,
@@ -1405,6 +1221,20 @@ public final class GameEngine implements Runnable {
                 draftAppearance.legsIndex,
                 draftAppearance.colors
         );
+
+        // Register modular draggable/dockable HUD windows
+        uiWindows.clear();
+        uiWindows.addWindow(new EquipmentWindow());
+        Equipment equip = world.get(playerId, Equipment.class);
+        if (equip != null) {
+            ItemInstance pack = equip.get(EquipmentSlot.BACK);
+            if (pack != null && pack.isContainer()) {
+                uiWindows.addWindow(new ContainerWindow(pack));
+            }
+        }
+        uiWindows.addWindow(new BattleListWindow());
+        uiWindows.addWindow(new SkillsWindow());
+
         session.state = GameState.PLAYING;
         audio.playMusic(SoundId.MUSIC_ADVENTURE);
     }

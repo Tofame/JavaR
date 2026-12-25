@@ -20,6 +20,7 @@ public final class DragState {
 
     public Source source = Source.NONE;
     public EquipmentSlot equipSlot = null;
+    public ItemInstance sourceContainer = null;
     public int slotIndex = -1;
     public int groundEntityId = EntityId.INVALID;
     public ItemInstance item = null;
@@ -36,9 +37,10 @@ public final class DragState {
         this.startY = sy;
     }
 
-    public void beginBag(int bagSlotIndex, ItemInstance item, int sx, int sy) {
+    public void beginBag(ItemInstance container, int bagSlotIndex, ItemInstance item, int sx, int sy) {
         clear();
         this.source = Source.BAG_SLOT;
+        this.sourceContainer = container;
         this.slotIndex = bagSlotIndex;
         this.item = item;
         this.startX = sx;
@@ -77,6 +79,7 @@ public final class DragState {
     public void clear() {
         source = Source.NONE;
         equipSlot = null;
+        sourceContainer = null;
         slotIndex = -1;
         groundEntityId = EntityId.INVALID;
         item = null;

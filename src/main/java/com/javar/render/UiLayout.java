@@ -60,11 +60,12 @@ public final class UiLayout {
     public static final int SPELL_SLOT_GAP = 6;
     public static final int HOTBAR_W = 6 * SPELL_SLOT_W + 5 * SPELL_SLOT_GAP + 14;
     public static final int HOTBAR_H = SPELL_SLOT_H + 14;
-    public static final int HOTBAR_X = (SIDEBAR_X - HOTBAR_W) / 2 - 72;
+    public static final int HOTBAR_X = (SIDEBAR_X - HOTBAR_W) / 2 - 106;
     public static final int HOTBAR_Y = GameConfig.SCREEN_HEIGHT - HOTBAR_H - 12;
     public static final Rectangle[] SPELL_BAR_SLOTS = new Rectangle[6];
-    public static final Rectangle HUD_BTN_MUTE = new Rectangle(HOTBAR_X + HOTBAR_W + 8, HOTBAR_Y + 7, 68, SPELL_SLOT_H);
-    public static final Rectangle HUD_BTN_OPTIONS = new Rectangle(HOTBAR_X + HOTBAR_W + 82, HOTBAR_Y + 7, 68, SPELL_SLOT_H);
+    public static final Rectangle HUD_BTN_STATS = new Rectangle(HOTBAR_X + HOTBAR_W + 8, HOTBAR_Y + 7, 66, SPELL_SLOT_H);
+    public static final Rectangle HUD_BTN_MUTE = new Rectangle(HOTBAR_X + HOTBAR_W + 80, HOTBAR_Y + 7, 66, SPELL_SLOT_H);
+    public static final Rectangle HUD_BTN_OPTIONS = new Rectangle(HOTBAR_X + HOTBAR_W + 152, HOTBAR_Y + 7, 66, SPELL_SLOT_H);
 
     // Top-center Target Frame clear button (centered in playable area)
     public static final Rectangle TARGET_CLEAR_BTN = new Rectangle(SIDEBAR_X / 2 + 114, 22, 24, 24);
