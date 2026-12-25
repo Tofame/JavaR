@@ -114,6 +114,18 @@ public final class WorldRenderer {
                 }
             }
 
+            // Target-lock crimson outline box around locked enemy
+            if (id == session.lockedTargetId) {
+                int bx = camera.screenX(tr.x) + 2;
+                int by = camera.screenY(tr.y) + 2;
+                int bw = GameConfig.TILE_SIZE - 4;
+                int bh = GameConfig.TILE_SIZE - 4;
+                g.setColor(new Color(235, 45, 45, 225));
+                g.setStroke(new java.awt.BasicStroke(2.5f));
+                g.drawRect(bx, by, bw, bh);
+                g.setStroke(new java.awt.BasicStroke(1f));
+            }
+
             // Hit flash highlight
             CombatState combat = world.get(id, CombatState.class);
             if (combat != null && combat.hitFlashTimer > 0 && frame != null) {

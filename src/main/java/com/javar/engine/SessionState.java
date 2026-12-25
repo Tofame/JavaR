@@ -1,6 +1,7 @@
 package com.javar.engine;
 
 import com.javar.ecs.EntityId;
+import com.javar.spells.ActionBar;
 import com.javar.world.WorldTrigger;
 
 import java.util.ArrayList;
@@ -13,6 +14,9 @@ public final class SessionState {
 
     public GameState state = GameState.TITLE;
     public int playerEntityId = EntityId.INVALID;
+    public int lockedTargetId = EntityId.INVALID;
+    public final ActionBar actionBar = new ActionBar();
+    public final List<Integer> battleListEntries = new ArrayList<>();
 
     public String dialogueSpeaker = "";
     public String dialogueText = "";

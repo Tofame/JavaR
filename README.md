@@ -33,11 +33,11 @@ java -jar target/JavaR-2.0.0-SNAPSHOT.jar
 | Context | Controls |
 | --- | --- |
 | **Movement** | `W A S D` or Arrow Keys |
-| **Attack / Class Skill** | `Space` or `R` (Attack), `Q` (Class Skill) |
+| **Target Lock & Auto-Attack** | Click monster in world or **Battle List**, or press `Tab` to cycle targets (`Esc` clears target) |
+| **Spell & Action Bar** | `F1`–`F8` (or click slots) to cast spells / use potions; **Right-Click** any slot to rebind to ANY key; **Shift+Click** slot to swap spell |
 | **Interact / Loot / Talk** | `E` or `Enter` |
-| **Quick Consumables** | `H` (Health Potion), `F` (Mana Crystal) |
-| **Equipment & Inventory** | `I` (Toggle), `Enter` (Equip/Use), `C` (Dye Equipped Item) |
-| **Character Creator** | `W/S` Row, `A/D` Step ±1, `Shift+A/D` Step Row, `Q/E` Rotate, `Space` Walk, `R` Randomize, `X` Reset Color |
+| **Equipment & Inventory** | `I` or click `Gear` button — Left-Click to equip/unequip/use, Right-Click equipped item to dye |
+| **Character Creator** | Click part rows & any of 133 palette swatches, or `W/S`, `A/D`, `Q/E` rotate, `R` randomize |
 | **System** | `P` / `Esc` Pause, `M` Mute Audio, `T` / `F3` Debug Telemetry (`C` toggles Colliders) |
 
 ## Credits

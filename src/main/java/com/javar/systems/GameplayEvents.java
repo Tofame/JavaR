@@ -17,6 +17,9 @@ public final class GameplayEvents {
     public record SkillRequestEvent(int casterId) implements GameEvent {
     }
 
+    public record CastSpellEvent(int casterId, String spellId) implements GameEvent {
+    }
+
     public record InteractRequestEvent(int actorId) implements GameEvent {
     }
 

@@ -28,12 +28,26 @@ public final class UiLayout {
     public static final Rectangle[] CLASS_CARDS = new Rectangle[3];
     public static final Rectangle CLASS_BTN_BACK = new Rectangle(GameConfig.SCREEN_WIDTH / 2 - 120, GameConfig.SCREEN_HEIGHT - 92, 240, 44);
 
-    // In-game HUD action hotbar (7 buttons)
-    public static final int HOTBAR_W = 728;
-    public static final int HOTBAR_H = 58;
-    public static final int HOTBAR_X = (GameConfig.SCREEN_WIDTH - HOTBAR_W) / 2;
-    public static final int HOTBAR_Y = GameConfig.SCREEN_HEIGHT - HOTBAR_H - 14;
-    public static final Rectangle[] HOTBAR_SLOTS = new Rectangle[7];
+    // In-game HUD Spell/Action bar (8 customizable slots + 2 utility buttons)
+    public static final int SPELL_SLOT_W = 94;
+    public static final int SPELL_SLOT_H = 62;
+    public static final int SPELL_SLOT_GAP = 6;
+    public static final int HOTBAR_W = 8 * SPELL_SLOT_W + 7 * SPELL_SLOT_GAP + 16;
+    public static final int HOTBAR_H = SPELL_SLOT_H + 14;
+    public static final int HOTBAR_X = (GameConfig.SCREEN_WIDTH - HOTBAR_W) / 2 - 70;
+    public static final int HOTBAR_Y = GameConfig.SCREEN_HEIGHT - HOTBAR_H - 12;
+    public static final Rectangle[] SPELL_BAR_SLOTS = new Rectangle[8];
+    public static final Rectangle HUD_BTN_GEAR = new Rectangle(HOTBAR_X + HOTBAR_W + 10, HOTBAR_Y + 7, 78, SPELL_SLOT_H);
+    public static final Rectangle HUD_BTN_MUTE = new Rectangle(HOTBAR_X + HOTBAR_W + 94, HOTBAR_Y + 7, 74, SPELL_SLOT_H);
+
+    // Top-right Battle List panel (up to 6 nearby monsters)
+    public static final int BATTLE_LIST_X = GameConfig.SCREEN_WIDTH - 236;
+    public static final int BATTLE_LIST_Y = 16;
+    public static final int BATTLE_LIST_W = 220;
+    public static final Rectangle[] BATTLE_LIST_ROWS = new Rectangle[6];
+
+    // Top-center Target Frame clear button
+    public static final Rectangle TARGET_CLEAR_BTN = new Rectangle(GameConfig.SCREEN_WIDTH / 2 + 114, 22, 24, 24);
 
     // Inventory & Equipment panel
     public static final int INV_X = 110;
@@ -79,9 +93,17 @@ public final class UiLayout {
             CLASS_CARDS[i] = new Rectangle(startX + i * (cardW + gap), 185, cardW, cardH);
         }
 
-        int slotW = HOTBAR_W / HOTBAR_SLOTS.length;
-        for (int i = 0; i < HOTBAR_SLOTS.length; i++) {
-            HOTBAR_SLOTS[i] = new Rectangle(HOTBAR_X + i * slotW, HOTBAR_Y, slotW, HOTBAR_H);
+        for (int i = 0; i < SPELL_BAR_SLOTS.length; i++) {
+            SPELL_BAR_SLOTS[i] = new Rectangle(
+                    HOTBAR_X + 8 + i * (SPELL_SLOT_W + SPELL_SLOT_GAP),
+                    HOTBAR_Y + 7,
+                    SPELL_SLOT_W,
+                    SPELL_SLOT_H
+            );
+        }
+
+        for (int i = 0; i < BATTLE_LIST_ROWS.length; i++) {
+            BATTLE_LIST_ROWS[i] = new Rectangle(BATTLE_LIST_X + 10, BATTLE_LIST_Y + 34 + i * 38, BATTLE_LIST_W - 20, 34);
         }
 
         int eqX = INV_X + 28 + 235;

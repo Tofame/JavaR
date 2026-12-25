@@ -3,16 +3,16 @@ package com.javar.render;
 import com.javar.appearance.Direction;
 import com.javar.appearance.PaperdollCompositor;
 import com.javar.components.Appearance;
-import com.javar.components.CharacterClass;
-import com.javar.components.CombatState;
 import com.javar.components.ConditionInstance;
 import com.javar.components.ConditionSet;
 import com.javar.components.Equipment;
+import com.javar.components.Faction;
 import com.javar.components.Identity;
 import com.javar.components.Inventory;
 import com.javar.components.PlayerTag;
 import com.javar.components.Stats;
 import com.javar.components.Transform;
+import com.javar.ecs.EntityId;
 import com.javar.ecs.World;
 import com.javar.engine.AssetManager;
 import com.javar.engine.AudioManager;
@@ -20,23 +20,35 @@ import com.javar.engine.GameClock;
 import com.javar.engine.GameConfig;
 import com.javar.engine.InputState;
 import com.javar.engine.SessionState;
+import com.javar.items.ItemDefinition;
 import com.javar.items.ItemInstance;
+import com.javar.items.ItemRegistry;
+import com.javar.spells.ActionBar;
+import com.javar.spells.ActionBarSlot;
+import com.javar.spells.SpellDefinition;
+import com.javar.spells.SpellRegistry;
 import com.javar.systems.EntitySpawners;
 
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 
 /**
- * Renders the in-game RPG HUD: player portrait frame, HP/MP/XP bars, active conditions,
- * clickable bottom action hotbar with mouse hover highlights, and optional debug telemetry.
+ * Renders the in-game RPG HUD: player portrait frame, top-center Target Frame,
+ * top-right clickable Battle List, customizable Spell & Action Bar with live key rebinding,
+ * and optional debug telemetry.
  */
 public final class HudRenderer {
 
     private static final Font LABEL_FONT = new Font("SansSerif", Font.BOLD, 13);
     private static final Font TINY_FONT = new Font("SansSerif", Font.PLAIN, 11);
+    private static final Font KEY_FONT = new Font("SansSerif", Font.BOLD, 11);
 
     public void render(Graphics2D g, World world, AssetManager assets, AudioManager audio, int currentFps) {
         SessionState session = world.requireResource(SessionState.class);
@@ -50,14 +62,18 @@ public final class HudRenderer {
         Identity identity = world.get(playerId, Identity.class);
         PlayerTag playerTag = world.get(playerId, PlayerTag.class);
         Inventory inv = world.get(playerId, Inventory.class);
-        CombatState combat = world.get(playerId, CombatState.class);
         ConditionSet conds = world.get(playerId, ConditionSet.class);
         Appearance app = world.get(playerId, Appearance.class);
         Equipment equip = world.get(playerId, Equipment.class);
 
+        int mx = input.mouseX();
+        int my = input.mouseY();
+
         drawPlayerFrame(g, assets, identity, playerTag, stats, inv, app, equip);
         drawActiveConditions(g, conds);
-        drawActionHotbar(g, playerTag, combat, inv, audio, input.mouseX(), input.mouseY());
+        drawTargetFrame(g, world, session, mx, my);
+        drawBattleList(g, world, session, mx, my);
+        drawSpellActionBar(g, session, inv, audio, mx, my);
 
         if (session.showDebugOverlay) {
             drawDebugOverlay(g, world, assets, currentFps);
@@ -116,6 +132,92 @@ public final class HudRenderer {
         }
     }
 
+    private void drawTargetFrame(Graphics2D g, World world, SessionState session, int mx, int my) {
+        int targetId = session.lockedTargetId;
+        if (!EntityId.isValid(targetId) || !world.isAlive(targetId)) {
+            return;
+        }
+        Identity id = world.get(targetId, Identity.class);
+        Stats st = world.get(targetId, Stats.class);
+        if (id == null || st == null) {
+            return;
+        }
+
+        int w = 290;
+        int h = 62;
+        int x = GameConfig.SCREEN_WIDTH / 2 - w / 2;
+        int y = 16;
+        UiStyle.drawPanel(g, x, y, w, h, new Color(220, 62, 62));
+
+        g.setFont(LABEL_FONT);
+        UiStyle.drawShadowText(g, "⚔ " + id.name, x + 14, y + 23, new Color(255, 130, 130));
+        g.setFont(TINY_FONT);
+        UiStyle.drawShadowText(g, "AUTO-ATTACK", x + 150, y + 22, UiStyle.ACCENT_GOLD);
+
+        UiStyle.drawBar(g, x + 14, y + 32, w - 28, 18, st.healthRatio(), UiStyle.healthBarColor(st.healthRatio()), new Color(35, 16, 20));
+        UiStyle.drawShadowText(g, st.health + " / " + st.effectiveMaxHealth() + " HP", x + 22, y + 45, Color.WHITE);
+
+        // Clear target X button
+        Rectangle clr = UiLayout.TARGET_CLEAR_BTN;
+        g.setColor(clr.contains(mx, my) ? new Color(220, 60, 60, 180) : new Color(40, 20, 25, 190));
+        g.fillRoundRect(clr.x, clr.y, clr.width, clr.height, 6, 6);
+        g.setColor(Color.WHITE);
+        g.drawString("×", clr.x + 8, clr.y + 16);
+    }
+
+    private void drawBattleList(Graphics2D g, World world, SessionState session, int mx, int my) {
+        Transform playerTr = world.get(session.playerEntityId, Transform.class);
+        if (playerTr == null) {
+            return;
+        }
+
+        List<MonsterDist> monsters = new ArrayList<>();
+        world.forEach(Identity.class, Stats.class, Transform.class, (id, identity, stats, tr) -> {
+            if (identity.faction != Faction.MONSTER || stats.health <= 0) {
+                return;
+            }
+            double dist = Math.hypot(tr.x - playerTr.x, tr.y - playerTr.y);
+            if (dist <= 650.0) {
+                monsters.add(new MonsterDist(id, identity.name, stats, dist));
+            }
+        });
+        monsters.sort(Comparator.comparingDouble(MonsterDist::dist));
+
+        session.battleListEntries.clear();
+        int count = Math.min(monsters.size(), UiLayout.BATTLE_LIST_ROWS.length);
+        for (int i = 0; i < count; i++) {
+            session.battleListEntries.add(monsters.get(i).id);
+        }
+
+        int panelH = Math.max(66, 42 + count * 38);
+        UiStyle.drawPanel(g, UiLayout.BATTLE_LIST_X, UiLayout.BATTLE_LIST_Y, UiLayout.BATTLE_LIST_W, panelH, UiStyle.BORDER_GOLD);
+
+        g.setFont(LABEL_FONT);
+        UiStyle.drawShadowText(g, "Battle List [Tab]", UiLayout.BATTLE_LIST_X + 12, UiLayout.BATTLE_LIST_Y + 23, UiStyle.ACCENT_GOLD);
+
+        if (count == 0) {
+            g.setFont(TINY_FONT);
+            UiStyle.drawShadowText(g, "No hostiles nearby", UiLayout.BATTLE_LIST_X + 14, UiLayout.BATTLE_LIST_Y + 48, UiStyle.TEXT_MUTED);
+            return;
+        }
+
+        for (int i = 0; i < count; i++) {
+            MonsterDist m = monsters.get(i);
+            Rectangle row = UiLayout.BATTLE_LIST_ROWS[i];
+            boolean targeted = m.id == session.lockedTargetId;
+            boolean hovered = row.contains(mx, my);
+
+            g.setColor(targeted ? new Color(180, 35, 35, 110) : (hovered ? new Color(255, 255, 255, 28) : UiStyle.PANEL_BG_LIGHT));
+            g.fillRoundRect(row.x, row.y, row.width, row.height, 6, 6);
+            g.setColor(targeted ? new Color(245, 70, 70) : UiStyle.BORDER_MUTED);
+            g.drawRoundRect(row.x, row.y, row.width, row.height, 6, 6);
+
+            g.setFont(TINY_FONT);
+            UiStyle.drawShadowText(g, (targeted ? "⚔ " : "") + m.name, row.x + 8, row.y + 14, targeted ? Color.WHITE : UiStyle.TEXT_PRIMARY);
+            UiStyle.drawBar(g, row.x + 8, row.y + 20, row.width - 16, 8, m.stats.healthRatio(), UiStyle.healthBarColor(m.stats.healthRatio()), new Color(25, 16, 20));
+        }
+    }
+
     private void drawActiveConditions(Graphics2D g, ConditionSet conds) {
         if (conds == null || conds.active.isEmpty()) {
             return;
@@ -132,51 +234,104 @@ public final class HudRenderer {
         }
     }
 
-    private void drawActionHotbar(
+    private void drawSpellActionBar(
             Graphics2D g,
-            PlayerTag playerTag,
-            CombatState combat,
+            SessionState session,
             Inventory inv,
             AudioManager audio,
             int mx,
             int my
     ) {
+        ActionBar bar = session.actionBar;
+
+        // Hint line above spell bar
+        g.setFont(TINY_FONT);
+        String hint = bar.isRebinding()
+                ? "PRESS ANY KEY TO BIND SLOT #" + (bar.rebindingSlotIndex() + 1) + "  (Esc to cancel)"
+                : "L-Click: Cast / Target Monster  •  R-Click Slot: Rebind Key (F1-F12 / Any)  •  Shift+Click Slot: Change Spell";
+        UiStyle.drawCenteredShadowText(
+                g,
+                hint,
+                GameConfig.SCREEN_WIDTH / 2,
+                UiLayout.HOTBAR_Y - 8,
+                TINY_FONT,
+                bar.isRebinding() ? UiStyle.ACCENT_GOLD : UiStyle.TEXT_MUTED
+        );
+
         UiStyle.drawPanel(g, UiLayout.HOTBAR_X, UiLayout.HOTBAR_Y, UiLayout.HOTBAR_W, UiLayout.HOTBAR_H, UiStyle.BORDER_GOLD);
 
-        CharacterClass cls = playerTag != null ? playerTag.characterClass : CharacterClass.WARRIOR;
-        int potions = countItem(inv, "health_potion");
-        int crystals = countItem(inv, "mana_crystal");
-
-        String skillSub = (combat != null && combat.skillCooldown > 0)
-                ? String.format("%.1fs", combat.skillCooldown)
-                : cls.skillManaCost + " MP";
-
-        String[][] slots = {
-                {"[Space/R]", "Attack"},
-                {"[Q]", cls.skillName + " (" + skillSub + ")"},
-                {"[H]", "HP Pot x" + potions},
-                {"[F]", "MP Cry x" + crystals},
-                {"[I]", "Gear & Bag"},
-                {"[E]", "Interact"},
-                {"[M]", audio.isMuted() ? "Muted" : "Audio On"}
-        };
-
-        for (int i = 0; i < slots.length; i++) {
-            Rectangle rect = UiLayout.HOTBAR_SLOTS[i];
+        for (int i = 0; i < bar.slotCount(); i++) {
+            ActionBarSlot slot = bar.slot(i);
+            Rectangle rect = UiLayout.SPELL_BAR_SLOTS[i];
             boolean hovered = rect.contains(mx, my);
-            if (hovered) {
-                g.setColor(new Color(245, 205, 95, 55));
-                g.fillRoundRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 10, 10);
+            boolean rebinding = bar.rebindingSlotIndex() == i;
+
+            String title = "?";
+            String sub = "";
+            Color accent = UiStyle.BORDER_MUTED;
+            double remCd = 0;
+
+            if (slot.kind == ActionBarSlot.Kind.SPELL) {
+                SpellDefinition spell = SpellRegistry.get(slot.actionId);
+                if (spell != null) {
+                    title = spell.shortLabel();
+                    accent = spell.badgeColor();
+                    remCd = bar.remainingCooldown(spell.id());
+                    sub = remCd > 0 ? String.format("%.1fs", remCd) : (spell.manaCost() + " MP");
+                }
+            } else {
+                ItemDefinition def = ItemRegistry.get(slot.actionId);
+                int count = countItem(inv, slot.actionId);
+                title = def.id().equals("health_potion") ? "HP Pot" : "MP Cry";
+                accent = def.id().equals("health_potion") ? UiStyle.HP_RED : UiStyle.MP_BLUE;
+                sub = "x" + count;
             }
-            if (i > 0) {
-                g.setColor(UiStyle.BORDER_MUTED);
-                g.drawLine(rect.x, rect.y + 8, rect.x, rect.y + rect.height - 8);
+
+            g.setColor(rebinding ? new Color(245, 195, 60, 85) : (hovered ? new Color(255, 255, 255, 36) : UiStyle.PANEL_BG_LIGHT));
+            g.fillRoundRect(rect.x, rect.y, rect.width, rect.height, 8, 8);
+
+            // Top colored accent strip
+            g.setColor(accent);
+            g.fillRoundRect(rect.x + 2, rect.y + 2, rect.width - 4, 5, 4, 4);
+
+            // Border
+            g.setColor(rebinding ? UiStyle.ACCENT_GOLD : (hovered ? Color.WHITE : UiStyle.BORDER_MUTED));
+            g.setStroke(new BasicStroke(rebinding ? 2.5f : 1.2f));
+            g.drawRoundRect(rect.x, rect.y, rect.width, rect.height, 8, 8);
+            g.setStroke(new BasicStroke(1f));
+
+            // Cooldown dark veil
+            if (remCd > 0) {
+                g.setColor(new Color(0, 0, 0, 120));
+                g.fillRoundRect(rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2, 8, 8);
             }
-            g.setFont(TINY_FONT);
-            UiStyle.drawShadowText(g, slots[i][0], rect.x + 10, rect.y + 21, UiStyle.ACCENT_GOLD);
+
+            // Keybind badge
+            String keyText = rebinding ? "..." : ActionBar.keyLabel(slot.keyCode);
+            g.setFont(KEY_FONT);
+            UiStyle.drawShadowText(g, "[" + keyText + "]", rect.x + 6, rect.y + 21, UiStyle.ACCENT_GOLD);
+
+            // Spell/item label + cost/count
             g.setFont(LABEL_FONT);
-            UiStyle.drawShadowText(g, slots[i][1], rect.x + 10, rect.y + 42, hovered ? UiStyle.ACCENT_GOLD : UiStyle.TEXT_PRIMARY);
+            UiStyle.drawShadowText(g, title, rect.x + 6, rect.y + 40, UiStyle.TEXT_PRIMARY);
+            g.setFont(TINY_FONT);
+            UiStyle.drawShadowText(g, sub, rect.x + 6, rect.y + 55, remCd > 0 ? UiStyle.HP_YELLOW : UiStyle.TEXT_MUTED);
         }
+
+        // Utility buttons beside spell bar
+        drawUtilButton(g, UiLayout.HUD_BTN_GEAR, "[I]", "Gear", UiLayout.HUD_BTN_GEAR.contains(mx, my));
+        drawUtilButton(g, UiLayout.HUD_BTN_MUTE, "[M]", audio.isMuted() ? "Muted" : "Audio", UiLayout.HUD_BTN_MUTE.contains(mx, my));
+    }
+
+    private static void drawUtilButton(Graphics2D g, Rectangle rect, String key, String label, boolean hovered) {
+        g.setColor(hovered ? new Color(245, 205, 95, 55) : UiStyle.PANEL_BG);
+        g.fillRoundRect(rect.x, rect.y, rect.width, rect.height, 10, 10);
+        g.setColor(hovered ? UiStyle.ACCENT_GOLD : UiStyle.BORDER_GOLD);
+        g.drawRoundRect(rect.x, rect.y, rect.width, rect.height, 10, 10);
+        g.setFont(KEY_FONT);
+        UiStyle.drawShadowText(g, key, rect.x + 10, rect.y + 22, UiStyle.ACCENT_GOLD);
+        g.setFont(LABEL_FONT);
+        UiStyle.drawShadowText(g, label, rect.x + 10, rect.y + 44, UiStyle.TEXT_PRIMARY);
     }
 
     private void drawDebugOverlay(Graphics2D g, World world, AssetManager assets, int currentFps) {
@@ -185,18 +340,16 @@ public final class HudRenderer {
         Transform tr = world.get(session.playerEntityId, Transform.class);
 
         int w = 250;
-        int h = 112;
-        int x = GameConfig.SCREEN_WIDTH - w - 16;
-        int y = 16;
+        int h = 108;
+        int x = 16;
+        int y = GameConfig.SCREEN_HEIGHT - h - 92;
         UiStyle.drawPanel(g, x, y, w, h, UiStyle.BORDER_MUTED);
         g.setFont(TINY_FONT);
 
-        int ty = y + 22;
+        int ty = y + 20;
         UiStyle.drawShadowText(g, "FPS: " + currentFps + "  |  Time: " + String.format("%.1fs", clock.elapsedSeconds), x + 12, ty, UiStyle.ACCENT_GOLD);
         ty += 18;
-        UiStyle.drawShadowText(g, "ECS Entities: " + world.entityCount(), x + 12, ty, UiStyle.TEXT_PRIMARY);
-        ty += 18;
-        UiStyle.drawShadowText(g, "Paperdoll Cache: " + assets.paperdollCompositor().cacheSize(), x + 12, ty, UiStyle.TEXT_PRIMARY);
+        UiStyle.drawShadowText(g, "ECS Entities: " + world.entityCount() + "  |  Cache: " + assets.paperdollCompositor().cacheSize(), x + 12, ty, UiStyle.TEXT_PRIMARY);
         ty += 18;
         if (tr != null) {
             int col = (int) Math.floor(tr.x / GameConfig.TILE_SIZE);
@@ -213,5 +366,8 @@ public final class HudRenderer {
         }
         ItemInstance item = inv.findById(itemId);
         return item == null ? 0 : item.quantity();
+    }
+
+    private record MonsterDist(int id, String name, Stats stats, double dist) {
     }
 }

@@ -19,6 +19,7 @@ public final class InputState {
     private boolean rightClicked = false;
     private int clickX = -1;
     private int clickY = -1;
+    private int lastPressedKeyCode = -1;
 
     public synchronized void onKeyPressed(int keyCode) {
         if (keyCode < 0 || keyCode >= 512) {
@@ -26,6 +27,7 @@ public final class InputState {
         }
         if (!held.get(keyCode)) {
             justPressed.set(keyCode);
+            lastPressedKeyCode = keyCode;
         }
         held.set(keyCode);
     }
@@ -59,12 +61,27 @@ public final class InputState {
         justPressed.clear();
         leftClicked = false;
         rightClicked = false;
+        lastPressedKeyCode = -1;
     }
 
     public synchronized void clearJustPressed() {
         justPressed.clear();
         leftClicked = false;
         rightClicked = false;
+        lastPressedKeyCode = -1;
+    }
+
+    public synchronized int consumeAnyPressedKey() {
+        int key = lastPressedKeyCode;
+        lastPressedKeyCode = -1;
+        if (key >= 0 && key < 512) {
+            justPressed.clear(key);
+        }
+        return key;
+    }
+
+    public synchronized boolean isShiftHeld() {
+        return isHeld(KeyEvent.VK_SHIFT);
     }
 
     public synchronized boolean isHeld(int keyCode) {

@@ -6,9 +6,12 @@ import com.javar.appearance.OutfitColorPalette;
 import com.javar.components.Appearance;
 import com.javar.components.CharacterClass;
 import com.javar.components.Equipment;
+import com.javar.components.Faction;
+import com.javar.components.Identity;
 import com.javar.components.Inventory;
 import com.javar.components.Stats;
 import com.javar.components.Transform;
+import com.javar.ecs.EntityId;
 import com.javar.ecs.UpdatePhase;
 import com.javar.ecs.World;
 import com.javar.items.EquipmentSlot;
@@ -18,6 +21,8 @@ import com.javar.render.HudRenderer;
 import com.javar.render.ScreenRenderer;
 import com.javar.render.UiLayout;
 import com.javar.render.WorldRenderer;
+import com.javar.spells.ActionBar;
+import com.javar.spells.ActionBarSlot;
 import com.javar.systems.AiSystem;
 import com.javar.systems.CameraSystem;
 import com.javar.systems.CombatSystem;
@@ -164,7 +169,21 @@ public final class GameEngine implements Runnable {
             case CHARACTER_CREATION -> handleCharacterCreatorInput(dt);
             case CLASS_SELECTION -> handleClassSelectionInput();
             case PLAYING -> {
-                if (input.consumePressed(KeyEvent.VK_P) || input.consumePressed(KeyEvent.VK_ESCAPE)) {
+                if (session.actionBar.isRebinding()) {
+                    handleActionBarRebindKey();
+                    input.clearJustPressed();
+                    return;
+                }
+                if (input.consumePressed(KeyEvent.VK_ESCAPE)) {
+                    if (EntityId.isValid(session.lockedTargetId)) {
+                        session.lockedTargetId = EntityId.INVALID;
+                    } else {
+                        session.state = GameState.PAUSED;
+                    }
+                    input.clearJustPressed();
+                    return;
+                }
+                if (input.consumePressed(KeyEvent.VK_P)) {
                     session.state = GameState.PAUSED;
                     input.clearJustPressed();
                     return;
@@ -174,9 +193,13 @@ public final class GameEngine implements Runnable {
                     input.clearJustPressed();
                     return;
                 }
+                if (input.consumePressed(KeyEvent.VK_TAB)) {
+                    cycleLockedTarget();
+                }
                 if (session.showDebugOverlay && input.consumePressed(KeyEvent.VK_C)) {
                     session.showColliders = !session.showColliders;
                 }
+                handleActionBarHotkeys();
                 handlePlayingMouseClicks();
                 if (session.state == GameState.PLAYING) {
                     clock.advance(dt);
@@ -233,46 +256,158 @@ public final class GameEngine implements Runnable {
         }
     }
 
-    private void handlePlayingMouseClicks() {
-        Point click = input.consumeLeftClick();
-        if (click == null) {
+    private void handleActionBarRebindKey() {
+        int pressedKey = input.consumeAnyPressedKey();
+        if (pressedKey < 0) {
+            if (input.consumeLeftClick() != null || input.consumeRightClick() != null) {
+                session.actionBar.cancelRebinding();
+            }
             return;
         }
+        if (pressedKey == KeyEvent.VK_ESCAPE) {
+            session.actionBar.cancelRebinding();
+            audio.playSfx(SoundId.SFX_CURSOR);
+            return;
+        }
+        // Avoid binding pure modifier keys alone
+        if (pressedKey == KeyEvent.VK_SHIFT || pressedKey == KeyEvent.VK_CONTROL || pressedKey == KeyEvent.VK_ALT) {
+            return;
+        }
+        session.actionBar.bindKey(session.actionBar.rebindingSlotIndex(), pressedKey);
+        audio.playSfx(SoundId.SFX_UNLOCK);
+    }
+
+    private void handleActionBarHotkeys() {
+        ActionBar bar = session.actionBar;
+        for (int i = 0; i < bar.slotCount(); i++) {
+            int key = bar.slot(i).keyCode;
+            if (key >= 0 && input.consumePressed(key)) {
+                triggerActionBarSlot(i);
+            }
+        }
+    }
+
+    private void triggerActionBarSlot(int slotIndex) {
+        int playerId = session.playerEntityId;
+        if (!world.isAlive(playerId)) {
+            return;
+        }
+        ActionBarSlot slot = session.actionBar.slot(slotIndex);
+        if (slot.kind == ActionBarSlot.Kind.SPELL) {
+            world.events().emit(new GameplayEvents.CastSpellEvent(playerId, slot.actionId));
+        } else {
+            useQuickConsumable(playerId, slot.actionId);
+        }
+    }
+
+    private void cycleLockedTarget() {
+        if (session.battleListEntries.isEmpty()) {
+            session.lockedTargetId = EntityId.INVALID;
+            return;
+        }
+        int idx = session.battleListEntries.indexOf(session.lockedTargetId);
+        int nextIdx = (idx + 1) % session.battleListEntries.size();
+        session.lockedTargetId = session.battleListEntries.get(nextIdx);
+        audio.playSfx(SoundId.SFX_CURSOR);
+    }
+
+    private void handlePlayingMouseClicks() {
         int playerId = session.playerEntityId;
         if (!world.isAlive(playerId)) {
             return;
         }
 
-        // Check clickable bottom HUD hotbar
-        for (int i = 0; i < UiLayout.HOTBAR_SLOTS.length; i++) {
-            if (UiLayout.HOTBAR_SLOTS[i].contains(click)) {
-                switch (i) {
-                    case 0 -> world.events().emit(new GameplayEvents.AttackRequestEvent(playerId));
-                    case 1 -> world.events().emit(new GameplayEvents.SkillRequestEvent(playerId));
-                    case 2 -> useQuickConsumable(playerId, "health_potion");
-                    case 3 -> useQuickConsumable(playerId, "mana_crystal");
-                    case 4 -> session.state = GameState.INVENTORY;
-                    case 5 -> world.events().emit(new GameplayEvents.InteractRequestEvent(playerId));
-                    case 6 -> audio.toggleMute();
+        // Right-click on spell bar slot -> start rebinding key
+        Point rightClick = input.consumeRightClick();
+        if (rightClick != null) {
+            for (int i = 0; i < UiLayout.SPELL_BAR_SLOTS.length; i++) {
+                if (UiLayout.SPELL_BAR_SLOTS[i].contains(rightClick)) {
+                    session.actionBar.startRebinding(i);
+                    audio.playSfx(SoundId.SFX_CURSOR);
+                    return;
+                }
+            }
+            // Right-click on a monster in world also toggles target lock
+            int clickedMonster = findMonsterAtScreenPoint(rightClick.x, rightClick.y);
+            if (EntityId.isValid(clickedMonster)) {
+                session.lockedTargetId = (session.lockedTargetId == clickedMonster) ? EntityId.INVALID : clickedMonster;
+                audio.playSfx(SoundId.SFX_CURSOR);
+                return;
+            }
+        }
+
+        Point click = input.consumeLeftClick();
+        if (click == null) {
+            return;
+        }
+
+        // Clear target X button
+        if (EntityId.isValid(session.lockedTargetId) && UiLayout.TARGET_CLEAR_BTN.contains(click)) {
+            session.lockedTargetId = EntityId.INVALID;
+            audio.playSfx(SoundId.SFX_CURSOR);
+            return;
+        }
+
+        // Utility buttons beside spell bar
+        if (UiLayout.HUD_BTN_GEAR.contains(click)) {
+            session.state = GameState.INVENTORY;
+            return;
+        }
+        if (UiLayout.HUD_BTN_MUTE.contains(click)) {
+            audio.toggleMute();
+            return;
+        }
+
+        // Clickable Spell/Action bar slots (Shift+Click cycles spell, normal Click casts/uses)
+        for (int i = 0; i < UiLayout.SPELL_BAR_SLOTS.length; i++) {
+            if (UiLayout.SPELL_BAR_SLOTS[i].contains(click)) {
+                if (input.isShiftHeld()) {
+                    session.actionBar.cycleSlotAction(i);
+                    audio.playSfx(SoundId.SFX_CURSOR);
+                } else {
+                    triggerActionBarSlot(i);
                 }
                 return;
             }
         }
 
-        // Clicking on the game world attacks toward the clicked direction
-        Transform tr = world.get(playerId, Transform.class);
-        if (tr != null) {
-            double worldClickX = click.x + camera.x;
-            double worldClickY = click.y + camera.y;
-            double dx = worldClickX - (tr.x + GameConfig.TILE_SIZE * 0.5);
-            double dy = worldClickY - (tr.y + GameConfig.TILE_SIZE * 0.5);
-            if (Math.abs(dx) >= Math.abs(dy)) {
-                tr.facing = dx >= 0 ? Direction.RIGHT : Direction.LEFT;
-            } else {
-                tr.facing = dy >= 0 ? Direction.DOWN : Direction.UP;
+        // Clickable Battle List rows (click to lock/unlock target)
+        for (int i = 0; i < session.battleListEntries.size(); i++) {
+            if (UiLayout.BATTLE_LIST_ROWS[i].contains(click)) {
+                int targetId = session.battleListEntries.get(i);
+                session.lockedTargetId = (session.lockedTargetId == targetId) ? EntityId.INVALID : targetId;
+                audio.playSfx(SoundId.SFX_CURSOR);
+                return;
             }
-            world.events().emit(new GameplayEvents.AttackRequestEvent(playerId));
         }
+
+        // Clicking a monster in the game world target-locks it for auto-attack & targeted spells
+        int clickedMonster = findMonsterAtScreenPoint(click.x, click.y);
+        if (EntityId.isValid(clickedMonster)) {
+            session.lockedTargetId = (session.lockedTargetId == clickedMonster) ? EntityId.INVALID : clickedMonster;
+            audio.playSfx(SoundId.SFX_CURSOR);
+        }
+    }
+
+    private int findMonsterAtScreenPoint(int screenX, int screenY) {
+        double worldX = screenX + camera.x;
+        double worldY = screenY + camera.y;
+        final int[] found = {EntityId.INVALID};
+        final double[] bestDist = {48.0};
+
+        world.forEach(Identity.class, Stats.class, Transform.class, (id, identity, stats, tr) -> {
+            if (identity.faction != Faction.MONSTER || stats.health <= 0) {
+                return;
+            }
+            double cx = tr.x + GameConfig.TILE_SIZE * 0.5;
+            double cy = tr.y + GameConfig.TILE_SIZE * 0.5;
+            double d = Math.hypot(worldX - cx, worldY - cy);
+            if (d <= bestDist[0]) {
+                bestDist[0] = d;
+                found[0] = id;
+            }
+        });
+        return found[0];
     }
 
     private void useQuickConsumable(int playerId, String itemId) {
@@ -719,6 +854,8 @@ public final class GameEngine implements Runnable {
 
     private void startNewGame(CharacterClass chosenClass) {
         clock.reset();
+        session.lockedTargetId = EntityId.INVALID;
+        session.actionBar.populateDefaults(chosenClass);
         WorldFactory.populateWorld(
                 world,
                 "Tofame",

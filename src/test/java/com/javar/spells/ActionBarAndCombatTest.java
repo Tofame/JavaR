@@ -1,0 +1,88 @@
+package com.javar.spells;
+
+import com.javar.appearance.Direction;
+import com.javar.components.CharacterClass;
+import com.javar.components.CombatState;
+import com.javar.components.ConditionSet;
+import com.javar.components.Faction;
+import com.javar.components.Identity;
+import com.javar.components.PlayerTag;
+import com.javar.components.Stats;
+import com.javar.components.Transform;
+import com.javar.ecs.UpdatePhase;
+import com.javar.ecs.World;
+import com.javar.engine.Camera;
+import com.javar.engine.GameState;
+import com.javar.engine.SessionState;
+import com.javar.systems.CombatSystem;
+import com.javar.systems.GameplayEvents;
+import org.junit.jupiter.api.Test;
+
+import java.awt.event.KeyEvent;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ActionBarAndCombatTest {
+
+    @Test
+    void actionBarRebindsKeysAndDeduplicatesConflicts() {
+        ActionBar bar = new ActionBar();
+        assertEquals(KeyEvent.VK_F1, bar.slot(0).keyCode);
+        assertEquals(KeyEvent.VK_F2, bar.slot(1).keyCode);
+
+        // Rebind slot 0 to F2 -> slot 1 should automatically unbind
+        bar.bindKey(0, KeyEvent.VK_F2);
+        assertEquals(KeyEvent.VK_F2, bar.slot(0).keyCode);
+        assertEquals(-1, bar.slot(1).keyCode);
+
+        // Rebind slot 1 to arbitrary letter key Q
+        bar.bindKey(1, KeyEvent.VK_Q);
+        assertEquals(1, bar.findSlotByKey(KeyEvent.VK_Q));
+
+        String before = bar.slot(0).actionId;
+        bar.cycleSlotAction(0);
+        assertNotEquals(before, bar.slot(0).actionId);
+    }
+
+    @Test
+    void targetLockedAutoAttackAndTargetedSpellHitMonster() {
+        World world = new World();
+        SessionState session = new SessionState();
+        session.state = GameState.PLAYING;
+        session.actionBar.populateDefaults(CharacterClass.SORCERER);
+        world.putResource(SessionState.class, session);
+        world.putResource(Camera.class, new Camera());
+        world.registerSystem(UpdatePhase.COMBAT, new CombatSystem());
+
+        int player = world.createEntity();
+        session.playerEntityId = player;
+        world.add(player, new PlayerTag(CharacterClass.SORCERER));
+        world.add(player, new Identity("Hero", Faction.PLAYER, true, true, true));
+        world.add(player, new Transform(100, 100, Direction.DOWN));
+        Stats pStats = world.add(player, new Stats(150, 200, 15, 4, 0.35));
+        world.add(player, new CombatState());
+
+        int slime = world.createEntity();
+        world.add(slime, new Identity("Slime", Faction.MONSTER, true, true, false));
+        world.add(slime, new Transform(150, 100, Direction.LEFT)); // 50 px away (within auto-attack range)
+        Stats sStats = world.add(slime, new Stats(120, 0, 8, 2, 1.5));
+        world.add(slime, new CombatState());
+        world.add(slime, new ConditionSet());
+
+        // Lock target and tick -> auto-attack should fire immediately
+        session.lockedTargetId = slime;
+        world.update(0.05);
+        assertTrue(sStats.health < 120, "Auto-attack should damage locked target within melee range");
+
+        int hpAfterAuto = sStats.health;
+        // Let monster invuln window expire, then cast targeted Flame Strike
+        world.update(0.2);
+        world.events().emit(new GameplayEvents.CastSpellEvent(player, "flame_strike"));
+        world.update(0.05);
+
+        assertTrue(sStats.health < hpAfterAuto, "Flame Strike should hit locked target");
+        assertTrue(pStats.mana < 200, "Spell should consume mana");
+        assertTrue(session.actionBar.remainingCooldown("flame_strike") > 0, "Spell should enter cooldown");
+        assertFalse(world.require(slime, ConditionSet.class).active.isEmpty(), "Flame Strike should apply burn condition");
+    }
+}
