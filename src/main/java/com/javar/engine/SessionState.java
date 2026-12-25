@@ -1,0 +1,41 @@
+package com.javar.engine;
+
+import com.javar.ecs.EntityId;
+import com.javar.world.WorldTrigger;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Mutable session-wide singleton state resource stored inside the ECS {@code World}.
+ */
+public final class SessionState {
+
+    public GameState state = GameState.TITLE;
+    public int playerEntityId = EntityId.INVALID;
+
+    public String dialogueSpeaker = "";
+    public String dialogueText = "";
+
+    public boolean showDebugOverlay = false;
+    public boolean showColliders = false;
+
+    public final List<WorldTrigger> triggers = new ArrayList<>();
+    public double lastTriggerX = Double.NEGATIVE_INFINITY;
+    public double lastTriggerY = Double.NEGATIVE_INFINITY;
+    public boolean canTriggerEvent = true;
+
+    // UI selection cursors
+    public int titleCursor = 0;
+    public int creatorRow = 0;
+    public int classCursor = 0;
+    public int inventoryCursor = 0;
+    public boolean inventoryInEquipmentPane = false;
+    public int equipmentSlotCursor = 0;
+
+    public void openDialogue(String speaker, String text) {
+        this.dialogueSpeaker = speaker == null ? "" : speaker;
+        this.dialogueText = text == null ? "" : text;
+        this.state = GameState.DIALOGUE;
+    }
+}
