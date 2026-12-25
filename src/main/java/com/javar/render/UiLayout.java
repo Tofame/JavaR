@@ -10,8 +10,8 @@ import java.awt.Rectangle;
  */
 public final class UiLayout {
 
-    // Title menu buttons
-    public static final Rectangle[] TITLE_BUTTONS = new Rectangle[3];
+    // Title menu buttons (New Adventure, Quick Start, Options, Exit)
+    public static final Rectangle[] TITLE_BUTTONS = new Rectangle[4];
 
     // Character creator rows (0..8 = styles + 5 color channels)
     public static final Rectangle[] CREATOR_ROWS = new Rectangle[9];
@@ -28,17 +28,18 @@ public final class UiLayout {
     public static final Rectangle[] CLASS_CARDS = new Rectangle[3];
     public static final Rectangle CLASS_BTN_BACK = new Rectangle(GameConfig.SCREEN_WIDTH / 2 - 120, GameConfig.SCREEN_HEIGHT - 92, 240, 44);
 
-    // In-game HUD Spell/Action bar (8 customizable slots + 2 utility buttons)
-    public static final int SPELL_SLOT_W = 94;
+    // In-game HUD Spell/Action bar (8 customizable slots + 3 utility buttons)
+    public static final int SPELL_SLOT_W = 90;
     public static final int SPELL_SLOT_H = 62;
-    public static final int SPELL_SLOT_GAP = 6;
-    public static final int HOTBAR_W = 8 * SPELL_SLOT_W + 7 * SPELL_SLOT_GAP + 16;
+    public static final int SPELL_SLOT_GAP = 5;
+    public static final int HOTBAR_W = 8 * SPELL_SLOT_W + 7 * SPELL_SLOT_GAP + 14;
     public static final int HOTBAR_H = SPELL_SLOT_H + 14;
-    public static final int HOTBAR_X = (GameConfig.SCREEN_WIDTH - HOTBAR_W) / 2 - 70;
+    public static final int HOTBAR_X = (GameConfig.SCREEN_WIDTH - HOTBAR_W) / 2 - 110;
     public static final int HOTBAR_Y = GameConfig.SCREEN_HEIGHT - HOTBAR_H - 12;
     public static final Rectangle[] SPELL_BAR_SLOTS = new Rectangle[8];
-    public static final Rectangle HUD_BTN_GEAR = new Rectangle(HOTBAR_X + HOTBAR_W + 10, HOTBAR_Y + 7, 78, SPELL_SLOT_H);
-    public static final Rectangle HUD_BTN_MUTE = new Rectangle(HOTBAR_X + HOTBAR_W + 94, HOTBAR_Y + 7, 74, SPELL_SLOT_H);
+    public static final Rectangle HUD_BTN_GEAR = new Rectangle(HOTBAR_X + HOTBAR_W + 8, HOTBAR_Y + 7, 68, SPELL_SLOT_H);
+    public static final Rectangle HUD_BTN_MUTE = new Rectangle(HOTBAR_X + HOTBAR_W + 82, HOTBAR_Y + 7, 68, SPELL_SLOT_H);
+    public static final Rectangle HUD_BTN_OPTIONS = new Rectangle(HOTBAR_X + HOTBAR_W + 156, HOTBAR_Y + 7, 68, SPELL_SLOT_H);
 
     // Top-right Battle List panel (up to 6 nearby monsters)
     public static final int BATTLE_LIST_X = GameConfig.SCREEN_WIDTH - 236;
@@ -59,15 +60,30 @@ public final class UiLayout {
     public static final Rectangle INV_BTN_CLOSE = new Rectangle(INV_X + INV_W - 116, INV_Y + 18, 92, 34);
 
     // Pause / Game Over modal buttons
-    public static final Rectangle PAUSE_BTN_RESUME = new Rectangle(GameConfig.SCREEN_WIDTH / 2 - 220, GameConfig.SCREEN_HEIGHT / 2 + 24, 200, 48);
-    public static final Rectangle PAUSE_BTN_TITLE = new Rectangle(GameConfig.SCREEN_WIDTH / 2 + 20, GameConfig.SCREEN_HEIGHT / 2 + 24, 200, 48);
+    public static final Rectangle PAUSE_BTN_RESUME = new Rectangle(GameConfig.SCREEN_WIDTH / 2 - 310, GameConfig.SCREEN_HEIGHT / 2 + 24, 190, 48);
+    public static final Rectangle PAUSE_BTN_OPTIONS = new Rectangle(GameConfig.SCREEN_WIDTH / 2 - 95, GameConfig.SCREEN_HEIGHT / 2 + 24, 190, 48);
+    public static final Rectangle PAUSE_BTN_TITLE = new Rectangle(GameConfig.SCREEN_WIDTH / 2 + 120, GameConfig.SCREEN_HEIGHT / 2 + 24, 190, 48);
     public static final Rectangle GAMEOVER_BTN_RESPAWN = new Rectangle(GameConfig.SCREEN_WIDTH / 2 - 220, GameConfig.SCREEN_HEIGHT / 2 + 24, 200, 48);
     public static final Rectangle GAMEOVER_BTN_TITLE = new Rectangle(GameConfig.SCREEN_WIDTH / 2 + 20, GameConfig.SCREEN_HEIGHT / 2 + 24, 200, 48);
 
+    // Options screen layout
+    public static final int OPT_X = 240;
+    public static final int OPT_Y = 110;
+    public static final int OPT_W = GameConfig.SCREEN_WIDTH - 480;
+    public static final int OPT_H = GameConfig.SCREEN_HEIGHT - 220;
+    public static final Rectangle[] OPTIONS_ROWS = new Rectangle[7];
+    public static final Rectangle OPT_BTN_APPLY = new Rectangle(OPT_X + 44, OPT_Y + OPT_H - 76, 220, 48);
+    public static final Rectangle OPT_BTN_RESET = new Rectangle(OPT_X + OPT_W / 2 - 110, OPT_Y + OPT_H - 76, 220, 48);
+    public static final Rectangle OPT_BTN_BACK = new Rectangle(OPT_X + OPT_W - 264, OPT_Y + OPT_H - 76, 220, 48);
+
     static {
         int cx = GameConfig.SCREEN_WIDTH / 2;
-        for (int i = 0; i < 3; i++) {
-            TITLE_BUTTONS[i] = new Rectangle(cx - 210, 366 + i * 58, 420, 46);
+        for (int i = 0; i < TITLE_BUTTONS.length; i++) {
+            TITLE_BUTTONS[i] = new Rectangle(cx - 210, 354 + i * 56, 420, 46);
+        }
+
+        for (int i = 0; i < OPTIONS_ROWS.length; i++) {
+            OPTIONS_ROWS[i] = new Rectangle(OPT_X + 44, OPT_Y + 96 + i * 64, OPT_W - 88, 52);
         }
 
         for (int i = 0; i < 9; i++) {

@@ -13,6 +13,8 @@ import java.util.List;
 public final class SessionState {
 
     public GameState state = GameState.TITLE;
+    public GameState optionsReturnState = GameState.TITLE;
+    public int optionsCursor = 0;
     public int playerEntityId = EntityId.INVALID;
     public int lockedTargetId = EntityId.INVALID;
     public final ActionBar actionBar = new ActionBar();

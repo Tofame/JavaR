@@ -13,6 +13,7 @@ import com.javar.components.Stats;
 import com.javar.ecs.World;
 import com.javar.engine.AssetManager;
 import com.javar.engine.GameConfig;
+import com.javar.engine.GameSettings;
 import com.javar.engine.InputState;
 import com.javar.engine.SessionState;
 import com.javar.items.EquipmentSlot;
@@ -51,8 +52,8 @@ public final class ScreenRenderer {
         UiStyle.drawCenteredShadowText(g, "JavaR", cx, 210, assets.titleFont().deriveFont(Font.BOLD, 88f), UiStyle.ACCENT_GOLD);
         UiStyle.drawCenteredShadowText(g, "ECS RPG Engine  •  Color-Masked Paperdoll System", cx, 260, SUB_FONT, UiStyle.TEXT_PRIMARY);
 
-        String[] options = {"NEW ADVENTURE (Character Creator)", "QUICK START (Default Hero)", "EXIT GAME"};
-        UiStyle.drawPanel(g, cx - 230, 340, 460, 224, UiStyle.BORDER_GOLD);
+        String[] options = {"NEW ADVENTURE (Character Creator)", "QUICK START (Default Hero)", "OPTIONS & VIDEO SETTINGS", "EXIT GAME"};
+        UiStyle.drawPanel(g, cx - 230, 330, 460, 272, UiStyle.BORDER_GOLD);
 
         int mx = input.mouseX();
         int my = input.mouseY();
@@ -356,7 +357,57 @@ public final class ScreenRenderer {
         int mx = input.mouseX();
         int my = input.mouseY();
         drawButton(g, UiLayout.PAUSE_BTN_RESUME, "Resume [P]", UiLayout.PAUSE_BTN_RESUME.contains(mx, my), SUB_FONT);
+        drawButton(g, UiLayout.PAUSE_BTN_OPTIONS, "Options [O]", UiLayout.PAUSE_BTN_OPTIONS.contains(mx, my), SUB_FONT);
         drawButton(g, UiLayout.PAUSE_BTN_TITLE, "Return to Title", UiLayout.PAUSE_BTN_TITLE.contains(mx, my), SUB_FONT);
+    }
+
+    public void drawOptionsScreen(
+            Graphics2D g,
+            AssetManager assets,
+            SessionState session,
+            InputState input,
+            GameSettings settings
+    ) {
+        g.setColor(new Color(10, 13, 22, 220));
+        g.fillRect(0, 0, GameConfig.SCREEN_WIDTH, GameConfig.SCREEN_HEIGHT);
+
+        int cx = GameConfig.SCREEN_WIDTH / 2;
+        int mx = input.mouseX();
+        int my = input.mouseY();
+        UiStyle.drawPanel(g, UiLayout.OPT_X, UiLayout.OPT_Y, UiLayout.OPT_W, UiLayout.OPT_H, UiStyle.BORDER_GOLD);
+
+        UiStyle.drawCenteredShadowText(g, "OPTIONS & SETTINGS", cx, UiLayout.OPT_Y + 48, assets.titleFont().deriveFont(Font.BOLD, 36f), UiStyle.ACCENT_GOLD);
+        UiStyle.drawCenteredShadowText(g, "Click left/right side of any setting to adjust  •  [F11] Quick Fullscreen Toggle", cx, UiLayout.OPT_Y + 76, SMALL_FONT, UiStyle.TEXT_MUTED);
+
+        String[][] rows = {
+                {"Resolution", settings.resolution().label()},
+                {"Display Mode", settings.displayMode.label},
+                {"VSync / FPS Cap", settings.frameLimit.label},
+                {"Master Volume", settings.masterVolumePercent + "%"},
+                {"Audio Mute", settings.muted ? "MUTED" : "ENABLED"},
+                {"Camera Shake", settings.cameraShake ? "ON" : "OFF"},
+                {"Show FPS Counter", settings.showFps ? "ON" : "OFF"}
+        };
+
+        for (int i = 0; i < rows.length; i++) {
+            Rectangle rect = UiLayout.OPTIONS_ROWS[i];
+            boolean active = session.optionsCursor == i || rect.contains(mx, my);
+            g.setColor(active ? new Color(245, 205, 95, 45) : UiStyle.PANEL_BG_LIGHT);
+            g.fillRoundRect(rect.x, rect.y, rect.width, rect.height, 10, 10);
+            g.setColor(active ? UiStyle.ACCENT_GOLD : UiStyle.BORDER_MUTED);
+            g.drawRoundRect(rect.x, rect.y, rect.width, rect.height, 10, 10);
+
+            g.setFont(SUB_FONT);
+            UiStyle.drawShadowText(g, rows[i][0], rect.x + 22, rect.y + 32, active ? UiStyle.ACCENT_GOLD : UiStyle.TEXT_PRIMARY);
+
+            String val = "◀   " + rows[i][1] + "   ▶";
+            int valW = g.getFontMetrics().stringWidth(val);
+            UiStyle.drawShadowText(g, val, rect.x + rect.width - valW - 24, rect.y + 32, UiStyle.TEXT_PRIMARY);
+        }
+
+        drawButton(g, UiLayout.OPT_BTN_APPLY, "Apply & Save", UiLayout.OPT_BTN_APPLY.contains(mx, my), SUB_FONT);
+        drawButton(g, UiLayout.OPT_BTN_RESET, "Reset Defaults", UiLayout.OPT_BTN_RESET.contains(mx, my), SUB_FONT);
+        drawButton(g, UiLayout.OPT_BTN_BACK, "Back [Esc]", UiLayout.OPT_BTN_BACK.contains(mx, my), SUB_FONT);
     }
 
     public void drawGameOverOverlay(Graphics2D g, AssetManager assets, InputState input) {

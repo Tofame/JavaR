@@ -15,6 +15,7 @@ import com.javar.ecs.GameSystem;
 import com.javar.ecs.World;
 import com.javar.engine.Camera;
 import com.javar.engine.GameConfig;
+import com.javar.engine.GameSettings;
 import com.javar.engine.GameState;
 import com.javar.engine.SessionState;
 import com.javar.engine.SoundId;
@@ -319,7 +320,8 @@ public final class CombatSystem implements GameSystem {
         EntitySpawners.spawnFloatingText(world, "-" + dealt, popupColor, targetTr.x + 18, targetTr.y - 6);
 
         Camera camera = world.getResource(Camera.class);
-        if (camera != null) {
+        GameSettings settings = world.getResource(GameSettings.class);
+        if (camera != null && (settings == null || settings.cameraShake)) {
             camera.addShake(0.14, critical ? 5.5 : 3.0);
         }
     }

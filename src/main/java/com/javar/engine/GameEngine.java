@@ -62,7 +62,9 @@ public final class GameEngine implements Runnable {
     private final Camera camera = new Camera();
     private final GameClock clock = new GameClock();
     private final SessionState session = new SessionState();
+    private final GameSettings settings = GameSettings.loadDefault();
     private final TileMap tileMap = TileMap.load("maps/worldV3.txt");
+    private WindowManager windowManager;
 
     private final GameCanvas canvas = new GameCanvas(input);
     private final WorldRenderer worldRenderer = new WorldRenderer();
@@ -87,7 +89,9 @@ public final class GameEngine implements Runnable {
         world.putResource(Camera.class, camera);
         world.putResource(GameClock.class, clock);
         world.putResource(SessionState.class, session);
+        world.putResource(GameSettings.class, settings);
         world.putResource(TileMap.class, tileMap);
+        applyAudioSettings();
 
         world.events().subscribe(GameplayEvents.SoundEvent.class, e -> audio.playSfx(e.soundId()));
 
@@ -103,6 +107,14 @@ public final class GameEngine implements Runnable {
 
     public GameCanvas canvas() {
         return canvas;
+    }
+
+    public GameSettings settings() {
+        return settings;
+    }
+
+    public void attachWindowManager(WindowManager windowManager) {
+        this.windowManager = windowManager;
     }
 
     public void start() {
@@ -138,7 +150,7 @@ public final class GameEngine implements Runnable {
             }
 
             if (canvas.isDisplayable()) {
-                canvas.renderFrame(this::render);
+                canvas.renderFrame(this::render, settings.frameLimit.vsync);
                 frames++;
             }
 
@@ -148,17 +160,27 @@ public final class GameEngine implements Runnable {
                 fpsTimer = now;
             }
 
-            long elapsedNanos = System.nanoTime() - now;
-            long targetNanos = 1_000_000_000L / 120L;
-            if (elapsedNanos < targetNanos) {
-                LockSupport.parkNanos(targetNanos - elapsedNanos);
+            int fpsCap = settings.frameLimit.fpsCap;
+            if (fpsCap > 0) {
+                long elapsedNanos = System.nanoTime() - now;
+                long targetNanos = 1_000_000_000L / fpsCap;
+                if (elapsedNanos < targetNanos) {
+                    LockSupport.parkNanos(targetNanos - elapsedNanos);
+                }
+            } else {
+                Thread.yield();
             }
         }
     }
 
     private void stepSimulation(double dt) {
-        if (input.consumePressed(KeyEvent.VK_M)) {
-            audio.toggleMute();
+        if (input.consumePressed(KeyEvent.VK_F11)) {
+            toggleQuickFullscreen();
+        }
+        if (input.consumePressed(KeyEvent.VK_M) && !session.actionBar.isRebinding()) {
+            settings.muted = !settings.muted;
+            applyAudioSettings();
+            settings.saveDefault();
         }
         if (input.consumePressed(KeyEvent.VK_F3) || input.consumePressed(KeyEvent.VK_T)) {
             session.showDebugOverlay = !session.showDebugOverlay;
@@ -193,6 +215,11 @@ public final class GameEngine implements Runnable {
                     input.clearJustPressed();
                     return;
                 }
+                if (input.consumePressed(KeyEvent.VK_O)) {
+                    openOptions(GameState.PLAYING);
+                    input.clearJustPressed();
+                    return;
+                }
                 if (input.consumePressed(KeyEvent.VK_TAB)) {
                     cycleLockedTarget();
                 }
@@ -216,6 +243,7 @@ public final class GameEngine implements Runnable {
                 }
             }
             case INVENTORY -> handleInventoryInput();
+            case OPTIONS -> handleOptionsInput();
             case GAME_OVER -> handleGameOverInput();
         }
 
@@ -243,6 +271,14 @@ public final class GameEngine implements Runnable {
             case INVENTORY -> {
                 worldRenderer.render(g, world, assets);
                 screenRenderer.drawInventoryScreen(g, world, assets, session, input);
+            }
+            case OPTIONS -> {
+                if (session.optionsReturnState == GameState.TITLE) {
+                    screenRenderer.drawTitleScreen(g, assets, session, input);
+                } else {
+                    worldRenderer.render(g, world, assets);
+                }
+                screenRenderer.drawOptionsScreen(g, assets, session, input, settings);
             }
             case PAUSED -> {
                 worldRenderer.render(g, world, assets);
@@ -354,7 +390,13 @@ public final class GameEngine implements Runnable {
             return;
         }
         if (UiLayout.HUD_BTN_MUTE.contains(click)) {
-            audio.toggleMute();
+            settings.muted = !settings.muted;
+            applyAudioSettings();
+            settings.saveDefault();
+            return;
+        }
+        if (UiLayout.HUD_BTN_OPTIONS.contains(click)) {
+            openOptions(GameState.PLAYING);
             return;
         }
 
@@ -448,10 +490,10 @@ public final class GameEngine implements Runnable {
         }
 
         if (input.consumePressed(KeyEvent.VK_W) || input.consumePressed(KeyEvent.VK_UP)) {
-            session.titleCursor = Math.floorMod(session.titleCursor - 1, 3);
+            session.titleCursor = Math.floorMod(session.titleCursor - 1, UiLayout.TITLE_BUTTONS.length);
             audio.playSfx(SoundId.SFX_CURSOR);
         } else if (input.consumePressed(KeyEvent.VK_S) || input.consumePressed(KeyEvent.VK_DOWN)) {
-            session.titleCursor = Math.floorMod(session.titleCursor + 1, 3);
+            session.titleCursor = Math.floorMod(session.titleCursor + 1, UiLayout.TITLE_BUTTONS.length);
             audio.playSfx(SoundId.SFX_CURSOR);
         } else if (input.consumePressed(KeyEvent.VK_ENTER)) {
             activateTitleSelection();
@@ -463,7 +505,8 @@ public final class GameEngine implements Runnable {
         switch (session.titleCursor) {
             case 0 -> session.state = GameState.CHARACTER_CREATION;
             case 1 -> startNewGame(CharacterClass.WARRIOR);
-            case 2 -> {
+            case 2 -> openOptions(GameState.TITLE);
+            case 3 -> {
                 stop();
                 System.exit(0);
             }
@@ -817,6 +860,10 @@ public final class GameEngine implements Runnable {
                 session.state = GameState.PLAYING;
                 return;
             }
+            if (UiLayout.PAUSE_BTN_OPTIONS.contains(click)) {
+                openOptions(GameState.PAUSED);
+                return;
+            }
             if (UiLayout.PAUSE_BTN_TITLE.contains(click)) {
                 audio.stopMusic();
                 session.state = GameState.TITLE;
@@ -825,9 +872,124 @@ public final class GameEngine implements Runnable {
         }
         if (input.consumePressed(KeyEvent.VK_P) || input.consumePressed(KeyEvent.VK_ESCAPE)) {
             session.state = GameState.PLAYING;
+        } else if (input.consumePressed(KeyEvent.VK_O)) {
+            openOptions(GameState.PAUSED);
         } else if (input.consumePressed(KeyEvent.VK_BACK_SPACE)) {
             audio.stopMusic();
             session.state = GameState.TITLE;
+        }
+    }
+
+    private void openOptions(GameState returnState) {
+        session.optionsReturnState = returnState;
+        session.state = GameState.OPTIONS;
+        audio.playSfx(SoundId.SFX_CURSOR);
+    }
+
+    private void handleOptionsInput() {
+        Point click = input.consumeLeftClick();
+        if (click != null) {
+            if (UiLayout.OPT_BTN_APPLY.contains(click)) {
+                applyDisplayAndAudioSettings();
+                settings.saveDefault();
+                audio.playSfx(SoundId.SFX_UNLOCK);
+                return;
+            }
+            if (UiLayout.OPT_BTN_RESET.contains(click)) {
+                settings.resetDefaults();
+                applyDisplayAndAudioSettings();
+                settings.saveDefault();
+                audio.playSfx(SoundId.SFX_POWERUP);
+                return;
+            }
+            if (UiLayout.OPT_BTN_BACK.contains(click)) {
+                applyDisplayAndAudioSettings();
+                settings.saveDefault();
+                session.state = session.optionsReturnState;
+                audio.playSfx(SoundId.SFX_CURSOR);
+                return;
+            }
+
+            for (int i = 0; i < UiLayout.OPTIONS_ROWS.length; i++) {
+                Rectangle row = UiLayout.OPTIONS_ROWS[i];
+                if (row.contains(click)) {
+                    session.optionsCursor = i;
+                    int dir = click.x < row.x + row.width * 2 / 3 ? -1 : 1;
+                    adjustOptionRow(i, dir);
+                    audio.playSfx(SoundId.SFX_CURSOR);
+                    return;
+                }
+            }
+        }
+
+        if (input.consumePressed(KeyEvent.VK_W) || input.consumePressed(KeyEvent.VK_UP)) {
+            session.optionsCursor = Math.floorMod(session.optionsCursor - 1, UiLayout.OPTIONS_ROWS.length);
+            audio.playSfx(SoundId.SFX_CURSOR);
+        } else if (input.consumePressed(KeyEvent.VK_S) || input.consumePressed(KeyEvent.VK_DOWN)) {
+            session.optionsCursor = Math.floorMod(session.optionsCursor + 1, UiLayout.OPTIONS_ROWS.length);
+            audio.playSfx(SoundId.SFX_CURSOR);
+        } else if (input.consumePressed(KeyEvent.VK_A) || input.consumePressed(KeyEvent.VK_LEFT)) {
+            adjustOptionRow(session.optionsCursor, -1);
+            audio.playSfx(SoundId.SFX_CURSOR);
+        } else if (input.consumePressed(KeyEvent.VK_D) || input.consumePressed(KeyEvent.VK_RIGHT)) {
+            adjustOptionRow(session.optionsCursor, 1);
+            audio.playSfx(SoundId.SFX_CURSOR);
+        } else if (input.consumePressed(KeyEvent.VK_ENTER)) {
+            applyDisplayAndAudioSettings();
+            settings.saveDefault();
+            audio.playSfx(SoundId.SFX_UNLOCK);
+        } else if (input.consumePressed(KeyEvent.VK_ESCAPE)) {
+            applyDisplayAndAudioSettings();
+            settings.saveDefault();
+            session.state = session.optionsReturnState;
+        }
+    }
+
+    private void adjustOptionRow(int row, int delta) {
+        switch (row) {
+            case 0 -> settings.resolutionIndex = Math.floorMod(settings.resolutionIndex + delta, GameSettings.RESOLUTIONS.length);
+            case 1 -> {
+                GameSettings.DisplayMode[] modes = GameSettings.DisplayMode.values();
+                settings.displayMode = modes[Math.floorMod(settings.displayMode.ordinal() + delta, modes.length)];
+            }
+            case 2 -> {
+                GameSettings.FrameLimit[] caps = GameSettings.FrameLimit.values();
+                settings.frameLimit = caps[Math.floorMod(settings.frameLimit.ordinal() + delta, caps.length)];
+            }
+            case 3 -> {
+                settings.masterVolumePercent = Math.max(0, Math.min(100, settings.masterVolumePercent + delta * 10));
+                applyAudioSettings();
+            }
+            case 4 -> {
+                settings.muted = !settings.muted;
+                applyAudioSettings();
+            }
+            case 5 -> settings.cameraShake = !settings.cameraShake;
+            case 6 -> settings.showFps = !settings.showFps;
+            default -> {
+            }
+        }
+    }
+
+    private void toggleQuickFullscreen() {
+        settings.displayMode = (settings.displayMode == GameSettings.DisplayMode.BORDERLESS_FULLSCREEN)
+                ? GameSettings.DisplayMode.WINDOWED
+                : GameSettings.DisplayMode.BORDERLESS_FULLSCREEN;
+        applyDisplayAndAudioSettings();
+        settings.saveDefault();
+    }
+
+    private void applyAudioSettings() {
+        audio.setMasterVolume(settings.masterVolumePercent / 100f);
+        if (settings.muted != audio.isMuted()) {
+            audio.toggleMute();
+        }
+    }
+
+    private void applyDisplayAndAudioSettings() {
+        applyAudioSettings();
+        if (windowManager != null) {
+            windowManager.applySettings(settings);
         }
     }
 

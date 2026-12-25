@@ -18,6 +18,7 @@ import com.javar.engine.AssetManager;
 import com.javar.engine.AudioManager;
 import com.javar.engine.GameClock;
 import com.javar.engine.GameConfig;
+import com.javar.engine.GameSettings;
 import com.javar.engine.InputState;
 import com.javar.engine.SessionState;
 import com.javar.items.ItemDefinition;
@@ -74,6 +75,12 @@ public final class HudRenderer {
         drawTargetFrame(g, world, session, mx, my);
         drawBattleList(g, world, session, mx, my);
         drawSpellActionBar(g, session, inv, audio, mx, my);
+
+        GameSettings settings = world.getResource(GameSettings.class);
+        if (settings != null && settings.showFps && !session.showDebugOverlay) {
+            g.setFont(KEY_FONT);
+            UiStyle.drawShadowText(g, "FPS: " + currentFps, 18, GameConfig.SCREEN_HEIGHT - 16, UiStyle.ACCENT_GOLD);
+        }
 
         if (session.showDebugOverlay) {
             drawDebugOverlay(g, world, assets, currentFps);
@@ -320,7 +327,8 @@ public final class HudRenderer {
 
         // Utility buttons beside spell bar
         drawUtilButton(g, UiLayout.HUD_BTN_GEAR, "[I]", "Gear", UiLayout.HUD_BTN_GEAR.contains(mx, my));
-        drawUtilButton(g, UiLayout.HUD_BTN_MUTE, "[M]", audio.isMuted() ? "Muted" : "Audio", UiLayout.HUD_BTN_MUTE.contains(mx, my));
+        drawUtilButton(g, UiLayout.HUD_BTN_MUTE, "[M]", audio.isMuted() ? "Mute" : "Audio", UiLayout.HUD_BTN_MUTE.contains(mx, my));
+        drawUtilButton(g, UiLayout.HUD_BTN_OPTIONS, "[O]", "Opts", UiLayout.HUD_BTN_OPTIONS.contains(mx, my));
     }
 
     private static void drawUtilButton(Graphics2D g, Rectangle rect, String key, String label, boolean hovered) {

@@ -11,5 +11,6 @@ public enum GameState {
     PAUSED,
     DIALOGUE,
     INVENTORY,
+    OPTIONS,
     GAME_OVER
 }
