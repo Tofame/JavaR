@@ -20,6 +20,7 @@ public final class InputState {
     private int mouseY = -1;
     private boolean leftDown = false;
     private boolean leftJustPressed = false;
+    private boolean leftDoubleClick = false;
     private boolean rightJustPressed = false;
     private int pressX = -1;
     private int pressY = -1;
@@ -51,12 +52,13 @@ public final class InputState {
         this.mouseY = y;
     }
 
-    public synchronized void onMousePressed(int button, int x, int y) {
+    public synchronized void onMousePressed(int button, int x, int y, int clickCount) {
         this.mouseX = x;
         this.mouseY = y;
         if (button == MouseEvent.BUTTON1) {
             this.leftDown = true;
             this.leftJustPressed = true;
+            this.leftDoubleClick = clickCount >= 2;
             this.pressX = x;
             this.pressY = y;
         } else if (button == MouseEvent.BUTTON3) {
@@ -64,6 +66,10 @@ public final class InputState {
             this.rightClickX = x;
             this.rightClickY = y;
         }
+    }
+
+    public synchronized void onMousePressed(int button, int x, int y) {
+        onMousePressed(button, x, y, 1);
     }
 
     public synchronized void onMouseReleased(int button, int x, int y) {
@@ -124,6 +130,10 @@ public final class InputState {
 
     public synchronized boolean isLeftDown() {
         return leftDown;
+    }
+
+    public synchronized boolean isLastLeftDoubleClick() {
+        return leftDoubleClick;
     }
 
     public synchronized Point consumeLeftClick() {

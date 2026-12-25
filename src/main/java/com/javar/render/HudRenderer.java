@@ -382,6 +382,6 @@ public final class HudRenderer {
             UiStyle.drawShadowText(g, String.format("Tile: (%d, %d)  Px: (%.0f, %.0f)", col, row, tr.x, tr.y), x + 12, ty, UiStyle.TEXT_MUTED);
             ty += 18;
         }
-        UiStyle.drawShadowText(g, "[C] Colliders: " + (session.showColliders ? "ON" : "OFF") + "  [F9 / `] Hide", x + 12, ty, UiStyle.TEXT_MUTED);
+        UiStyle.drawShadowText(g, "[F10 / C] Colliders: " + (session.showColliders ? "ON" : "OFF") + "  [F9] Hide", x + 12, ty, UiStyle.TEXT_MUTED);
     }
 }

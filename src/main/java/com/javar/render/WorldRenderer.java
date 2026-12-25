@@ -51,7 +51,7 @@ public final class WorldRenderer {
         Camera camera = world.requireResource(Camera.class);
         SessionState session = world.requireResource(SessionState.class);
 
-        drawTiles(g, map, camera, assets);
+        drawTiles(g, map, camera, assets, session);
         drawGroundItems(g, world, camera, assets);
         drawEffects(g, world, camera, assets, 0);
         drawEntitiesYSorted(g, world, camera, assets, session);
@@ -61,7 +61,7 @@ public final class WorldRenderer {
         drawFloatingTexts(g, world, camera);
     }
 
-    private void drawTiles(Graphics2D g, TileMap map, Camera camera, AssetManager assets) {
+    private void drawTiles(Graphics2D g, TileMap map, Camera camera, AssetManager assets, SessionState session) {
         int tileSize = GameConfig.TILE_SIZE;
         int startCol = Math.max(0, (int) Math.floor(camera.x / tileSize) - 1);
         int endCol = Math.min(map.width() - 1, (int) Math.ceil((camera.x + GameConfig.SCREEN_WIDTH) / tileSize) + 1);
@@ -71,18 +71,22 @@ public final class WorldRenderer {
         for (int row = startRow; row <= endRow; row++) {
             for (int col = startCol; col <= endCol; col++) {
                 TileDefinition def = map.definitionAt(col, row);
-                if (def.spritePath() == null) {
-                    continue;
-                }
-                BufferedImage img = assets.getScaledImage(def.spritePath(), GameConfig.SCALE);
-                if (img == null) {
-                    continue;
-                }
                 int sx = camera.screenX(col * (double) tileSize);
                 int sy = camera.screenY(row * (double) tileSize);
-                int ox = img.getWidth() > tileSize ? img.getWidth() - tileSize : 0;
-                int oy = img.getHeight() > tileSize ? img.getHeight() - tileSize : 0;
-                g.drawImage(img, sx - ox, sy - oy, null);
+                if (def.spritePath() != null) {
+                    BufferedImage img = assets.getScaledImage(def.spritePath(), GameConfig.SCALE);
+                    if (img != null) {
+                        int ox = img.getWidth() > tileSize ? img.getWidth() - tileSize : 0;
+                        int oy = img.getHeight() > tileSize ? img.getHeight() - tileSize : 0;
+                        g.drawImage(img, sx - ox, sy - oy, null);
+                    }
+                }
+                if (session.showColliders && def.solid()) {
+                    g.setColor(new Color(255, 200, 40, 55));
+                    g.fillRect(sx, sy, tileSize, tileSize);
+                    g.setColor(new Color(255, 210, 60, 200));
+                    g.drawRect(sx, sy, tileSize - 1, tileSize - 1);
+                }
             }
         }
     }
@@ -168,8 +172,14 @@ public final class WorldRenderer {
             if (session.showColliders) {
                 Collider col = world.get(id, Collider.class);
                 if (col != null) {
-                    g.setColor(new Color(255, 60, 60, 180));
-                    g.drawRect(camera.screenX(tr.x) + col.offsetX, camera.screenY(tr.y) + col.offsetY, col.width, col.height);
+                    int cx = camera.screenX(tr.x) + col.offsetX;
+                    int cy = camera.screenY(tr.y) + col.offsetY;
+                    g.setColor(new Color(255, 50, 50, 70));
+                    g.fillRect(cx, cy, col.width, col.height);
+                    g.setColor(new Color(255, 65, 65, 240));
+                    g.setStroke(new java.awt.BasicStroke(2.0f));
+                    g.drawRect(cx, cy, col.width, col.height);
+                    g.setStroke(new java.awt.BasicStroke(1f));
                 }
             }
         }

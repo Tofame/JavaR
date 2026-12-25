@@ -205,6 +205,9 @@ public final class GameEngine implements Runnable {
         if (input.consumePressed(KeyEvent.VK_F9) || input.consumePressed(KeyEvent.VK_BACK_QUOTE)) {
             session.showDebugOverlay = !session.showDebugOverlay;
         }
+        if (input.consumePressed(KeyEvent.VK_F10)) {
+            session.showColliders = !session.showColliders;
+        }
 
         switch (session.state) {
             case TITLE -> handleTitleInput();
@@ -520,8 +523,12 @@ public final class GameEngine implements Runnable {
                     }
                 }
                 case BAG_SLOT -> {
-                    if (drag.item != null && drag.item.isContainer()) {
-                        EquipmentWindow.openContainerWindow(drag.item, uiContext);
+                    if (drag.item != null) {
+                        if (drag.item.isContainer()) {
+                            EquipmentWindow.openContainerWindow(drag.item, uiContext);
+                        } else if (input.isLastLeftDoubleClick() && drag.sourceContainer != null) {
+                            useOrEquipContainerItem(playerId, drag.sourceContainer, drag.slotIndex);
+                        }
                     }
                 }
                 case GROUND_ITEM -> {
@@ -604,6 +611,40 @@ public final class GameEngine implements Runnable {
                 EntitySpawners.syncEquipment(world, playerId);
             }
             audio.playSfx(SoundId.SFX_CURSOR);
+        }
+    }
+
+    private void useOrEquipContainerItem(int playerId, ItemInstance container, int slotIndex) {
+        ItemInstance item = container.slotAt(slotIndex);
+        if (item == null) {
+            return;
+        }
+        if (item.definition().isConsumable()) {
+            Stats stats = world.get(playerId, Stats.class);
+            Transform tr = world.get(playerId, Transform.class);
+            if (stats != null) {
+                int healed = stats.heal(item.definition().healAmount());
+                int mana = stats.restoreMana(item.definition().manaRestore());
+                if (healed > 0 || mana > 0) {
+                    item.addQuantity(-1);
+                    if (item.quantity() <= 0) {
+                        container.setSlot(slotIndex, null);
+                    }
+                    if (tr != null) {
+                        if (healed > 0) EntitySpawners.spawnFloatingText(world, "+" + healed + " HP", new Color(80, 235, 110), tr.x + 20, tr.y);
+                        if (mana > 0) EntitySpawners.spawnFloatingText(world, "+" + mana + " MP", new Color(90, 165, 255), tr.x + 20, tr.y - 16);
+                    }
+                    audio.playSfx(SoundId.SFX_POWERUP);
+                }
+            }
+        } else if (item.definition().isEquippable()) {
+            Equipment equip = world.get(playerId, Equipment.class);
+            if (equip != null) {
+                ItemInstance prev = equip.equip(item);
+                container.setSlot(slotIndex, prev);
+                EntitySpawners.syncEquipment(world, playerId);
+                audio.playSfx(SoundId.SFX_UNLOCK);
+            }
         }
     }
 

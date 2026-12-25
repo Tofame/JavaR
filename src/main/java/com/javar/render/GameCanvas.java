@@ -62,7 +62,7 @@ public final class GameCanvas extends Canvas {
             @Override
             public void mousePressed(MouseEvent e) {
                 requestFocusInWindow();
-                input.onMousePressed(e.getButton(), toLogicalX(e.getX()), toLogicalY(e.getY()));
+                input.onMousePressed(e.getButton(), toLogicalX(e.getX()), toLogicalY(e.getY()), e.getClickCount());
             }
 
             @Override
