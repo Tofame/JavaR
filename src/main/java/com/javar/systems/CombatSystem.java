@@ -4,6 +4,7 @@ import com.javar.appearance.Direction;
 import com.javar.components.Collider;
 import com.javar.components.CombatState;
 import com.javar.components.ConditionInstance;
+import com.javar.components.ConditionType;
 import com.javar.components.Equipment;
 import com.javar.components.Faction;
 import com.javar.components.Identity;
@@ -249,31 +250,66 @@ public final class CombatSystem implements GameSystem {
 
                 int power = spell.basePower() + (int) Math.round(stats.effectiveAttack() * spell.attackScaling());
 
-                if ("arrow_volley".equals(spell.id())) {
-                    // 5-arrow spread fan!
-                    double spreadStep = Math.toRadians(11.0);
-                    for (int i = -2; i <= 2; i++) {
-                        double ang = baseAngle + i * spreadStep;
+                switch (spell.id()) {
+                    case "arrow_volley" -> {
+                        double spreadStep = Math.toRadians(11.0);
+                        for (int i = -2; i <= 2; i++) {
+                            double ang = baseAngle + i * spreadStep;
+                            EntitySpawners.spawnProjectile(
+                                    world, Projectile.Kind.ARROW, casterId, Faction.PLAYER,
+                                    centerX, centerY, Math.cos(ang) * ARROW_SPEED, Math.sin(ang) * ARROW_SPEED,
+                                    spell.range() + 40, power, i == 0, false, false, false
+                            );
+                        }
+                        EntitySpawners.spawnFloatingText(world, "Arrow Volley!", spell.badgeColor(), tr.x, tr.y - 18);
+                    }
+                    case "fan_of_knives" -> {
+                        double spreadStep = Math.toRadians(14.0);
+                        for (int i = -3; i <= 3; i++) {
+                            double ang = baseAngle + i * spreadStep;
+                            int pid = world.createEntity();
+                            world.add(pid, new Transform(centerX, centerY, Direction.DOWN));
+                            world.add(pid, new Projectile(
+                                    Projectile.Kind.THROWING_DAGGER, casterId, Faction.PLAYER,
+                                    Math.cos(ang) * 510.0, Math.sin(ang) * 510.0,
+                                    spell.range(), power, i == 0, false, false, true, false
+                            ));
+                        }
+                        EntitySpawners.spawnFloatingText(world, "Fan of Knives!", spell.badgeColor(), tr.x, tr.y - 18);
+                    }
+                    case "shadow_step" -> {
+                        // Leave smoky shadow clone at origin, blink next to target, execute critical X-slash!
+                        EntitySpawners.spawnSpellEffect(world, SpellEffect.Kind.SHADOW_CLONE, centerX, centerY, 0.55, 42,
+                                new Color(150, 65, 235), new Color(60, 25, 110), -1);
+                        double behindX = targetTr.x - Math.cos(baseAngle) * 42.0;
+                        double behindY = targetTr.y - Math.sin(baseAngle) * 42.0;
+                        com.javar.world.TileMap map = world.getResource(com.javar.world.TileMap.class);
+                        if (map == null || !map.isSolid(
+                                Math.floorDiv((int) Math.floor(behindX + 32), GameConfig.TILE_SIZE),
+                                Math.floorDiv((int) Math.floor(behindY + 32), GameConfig.TILE_SIZE))) {
+                            tr.x = behindX;
+                            tr.y = behindY;
+                        }
+                        tr.facing = dominantDirection(targetTr.x - tr.x, targetTr.y - tr.y);
+                        applyHit(world, casterId, targetId, power, true);
+                        EntitySpawners.spawnSpellEffect(world, SpellEffect.Kind.SHADOW_CROSS, tx, ty, 0.42, 54,
+                                new Color(220, 55, 130), new Color(195, 110, 255), -1);
+                        EntitySpawners.spawnFloatingText(world, "SHADOW STEP!", spell.badgeColor(), tr.x, tr.y - 20);
+                    }
+                    case "chain_lightning" -> castChainLightning(world, casterId, centerX, centerY, targetId, power);
+                    case "meteor_storm" -> castMeteorStorm(world, casterId, tx, ty, power);
+                    default -> {
+                        Projectile.Kind projKind = "power_shot".equals(spell.id())
+                                ? Projectile.Kind.FLAME_ARROW
+                                : Projectile.Kind.FIREBOLT;
+                        boolean piercing = "power_shot".equals(spell.id());
+                        double speed = piercing ? ARROW_SPEED * 1.25 : BOLT_SPEED;
                         EntitySpawners.spawnProjectile(
-                                world, Projectile.Kind.ARROW, casterId, Faction.PLAYER,
-                                centerX, centerY, Math.cos(ang) * ARROW_SPEED, Math.sin(ang) * ARROW_SPEED,
-                                spell.range() + 40, power, i == 0, false, false, false
+                                world, projKind, casterId, Faction.PLAYER,
+                                centerX, centerY, Math.cos(baseAngle) * speed, Math.sin(baseAngle) * speed,
+                                spell.range() + 60, power, true, spell.appliesBurn(), false, piercing
                         );
                     }
-                    EntitySpawners.spawnFloatingText(world, "Arrow Volley!", spell.badgeColor(), tr.x, tr.y - 18);
-                } else {
-                    Projectile.Kind projKind = switch (spell.id()) {
-                        case "power_shot" -> Projectile.Kind.FLAME_ARROW;
-                        case "energy_bolt" -> Projectile.Kind.ENERGY_BOLT;
-                        default -> Projectile.Kind.FIREBOLT;
-                    };
-                    boolean piercing = "power_shot".equals(spell.id());
-                    double speed = piercing ? ARROW_SPEED * 1.25 : BOLT_SPEED;
-                    EntitySpawners.spawnProjectile(
-                            world, projKind, casterId, Faction.PLAYER,
-                            centerX, centerY, Math.cos(baseAngle) * speed, Math.sin(baseAngle) * speed,
-                            spell.range() + 60, power, true, spell.appliesBurn(), false, piercing
-                    );
                 }
                 world.events().emit(new GameplayEvents.SoundEvent(spell.soundId()));
             }
@@ -282,12 +318,13 @@ public final class CombatSystem implements GameSystem {
                 session.actionBar.setCooldown(spell.id(), spell.cooldown());
                 EntitySpawners.spawnFloatingText(world, spell.name() + "!", spell.badgeColor(), tr.x, tr.y - 18);
 
-                if ("whirlwind".equals(spell.id())) {
-                    EntitySpawners.spawnSpellEffect(world, SpellEffect.Kind.WHIRLWIND_SLASH, centerX, centerY, 0.45, spell.range(),
-                            new Color(245, 205, 85), Color.WHITE, casterId);
+                boolean isShatter = "earthshatter".equals(spell.id());
+                if (isShatter) {
+                    EntitySpawners.spawnSpellEffect(world, SpellEffect.Kind.EARTHSHATTER, centerX, centerY, 0.60, spell.range(),
+                            new Color(235, 155, 55), new Color(255, 230, 140), -1);
                 } else {
-                    EntitySpawners.spawnSpellEffect(world, SpellEffect.Kind.INFERNO_NOVA, centerX, centerY, 0.55, spell.range(),
-                            new Color(255, 95, 35), new Color(255, 225, 95), -1);
+                    EntitySpawners.spawnSpellEffect(world, SpellEffect.Kind.WHIRLWIND_SLASH, centerX, centerY, 0.48, spell.range(),
+                            new Color(245, 205, 85), Color.WHITE, casterId);
                 }
 
                 int power = spell.basePower() + (int) Math.round(stats.effectiveAttack() * spell.attackScaling());
@@ -297,6 +334,10 @@ public final class CombatSystem implements GameSystem {
                     }
                     if (Math.hypot(targetTr.x - tr.x, targetTr.y - tr.y) <= spell.range()) {
                         applyHit(world, casterId, targetId, power, true);
+                        if (isShatter) {
+                            EntitySpawners.addCondition(world, targetId, new ConditionInstance(ConditionType.STUN, 0, 1, -1, 1.5, -1));
+                            EntitySpawners.spawnFloatingText(world, "STUNNED!", new Color(255, 220, 90), targetTr.x + 6, targetTr.y - 22);
+                        }
                         if (spell.appliesBurn()) {
                             EntitySpawners.addCondition(world, targetId, ConditionInstance.fire(8, 1.5, 4.5));
                         }
@@ -390,6 +431,74 @@ public final class CombatSystem implements GameSystem {
         }
     }
 
+    private void castChainLightning(World world, int casterId, double startX, double startY, int firstTargetId, int basePower) {
+        java.util.List<Integer> hitIds = new java.util.ArrayList<>();
+        java.util.List<Double> ptsX = new java.util.ArrayList<>();
+        java.util.List<Double> ptsY = new java.util.ArrayList<>();
+        ptsX.add(startX);
+        ptsY.add(startY);
+
+        int currentId = firstTargetId;
+        int power = basePower;
+        for (int hop = 0; hop < 4 && EntityId.isValid(currentId); hop++) {
+            Transform tTr = world.get(currentId, Transform.class);
+            if (tTr == null) {
+                break;
+            }
+            double cx = tTr.x + GameConfig.TILE_SIZE * 0.5;
+            double cy = tTr.y + GameConfig.TILE_SIZE * 0.5;
+            hitIds.add(currentId);
+            ptsX.add(cx);
+            ptsY.add(cy);
+
+            applyHit(world, casterId, currentId, power, hop == 0);
+            EntitySpawners.spawnSpellEffect(world, SpellEffect.Kind.LIGHTNING_BURST, cx, cy, 0.34, 44,
+                    new Color(90, 200, 255), Color.WHITE, -1);
+
+            power = Math.max(8, (int) Math.round(power * 0.82));
+            // Find next nearest unhit monster within 220 px
+            final int[] nextId = {EntityId.INVALID};
+            final double[] bestD = {220.0};
+            world.forEach(Stats.class, Transform.class, Identity.class, (id, st, tr, ident) -> {
+                if (id == casterId || ident.faction != Faction.MONSTER || st.health <= 0 || hitIds.contains(id)) {
+                    return;
+                }
+                double d = Math.hypot((tr.x + 32) - cx, (tr.y + 32) - cy);
+                if (d < bestD[0]) {
+                    bestD[0] = d;
+                    nextId[0] = id;
+                }
+            });
+            currentId = nextId[0];
+        }
+
+        int fxId = EntitySpawners.spawnSpellEffect(world, SpellEffect.Kind.CHAIN_LIGHTNING, startX, startY, 0.38, 1.0,
+                new Color(85, 195, 255), Color.WHITE, -1);
+        SpellEffect fx = world.require(fxId, SpellEffect.class);
+        fx.chainX = ptsX.stream().mapToDouble(Double::doubleValue).toArray();
+        fx.chainY = ptsY.stream().mapToDouble(Double::doubleValue).toArray();
+    }
+
+    private void castMeteorStorm(World world, int casterId, double centerX, double centerY, int power) {
+        double[][] offsets = {{0, 0}, {-52, 28}, {54, -24}};
+        for (double[] off : offsets) {
+            double mx = centerX + off[0];
+            double my = centerY + off[1];
+            EntitySpawners.spawnSpellEffect(world, SpellEffect.Kind.METEOR_STRIKE, mx, my, 0.65, 86,
+                    new Color(255, 85, 30), new Color(255, 225, 105), -1);
+        }
+        world.forEach(Stats.class, Transform.class, Identity.class, (targetId, st, tr, ident) -> {
+            if (targetId == casterId || ident.faction != Faction.MONSTER || st.health <= 0) {
+                return;
+            }
+            double dist = Math.hypot((tr.x + 32) - centerX, (tr.y + 32) - centerY);
+            if (dist <= 135.0) {
+                applyHit(world, casterId, targetId, power, true);
+                EntitySpawners.addCondition(world, targetId, ConditionInstance.fire(9, 1.4, 4.5));
+            }
+        });
+    }
+
     private void handleClassSkill(World world, int casterId) {
         PlayerTag playerTag = world.get(casterId, PlayerTag.class);
         if (playerTag == null) {
@@ -397,8 +506,8 @@ public final class CombatSystem implements GameSystem {
         }
         String spellId = switch (playerTag.characterClass) {
             case WARRIOR -> "whirlwind";
-            case ROGUE -> "energy_bolt";
-            case SORCERER -> "inferno_nova";
+            case ROGUE -> "shadow_step";
+            case SORCERER -> "chain_lightning";
             case BOWMAN -> "arrow_volley";
         };
         handleCastSpell(world, casterId, spellId);

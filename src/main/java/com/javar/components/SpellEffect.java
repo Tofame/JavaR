@@ -5,7 +5,8 @@ import com.javar.ecs.EntityId;
 import java.awt.Color;
 
 /**
- * Procedural animated spell VFX (expanding rings, rotating slashes, rising heal pillars, bursts).
+ * Procedural animated spell VFX (expanding shockwaves, seismic fissures, shadow slashes,
+ * multi-hop chain lightning arcs, falling meteors, and rising heal pillars).
  */
 public final class SpellEffect {
 
@@ -13,10 +14,16 @@ public final class SpellEffect {
         HEAL_AURA,
         HASTE_WIND,
         WHIRLWIND_SLASH,
+        EARTHSHATTER,
+        SHADOW_CLONE,
+        SHADOW_CROSS,
+        CHAIN_LIGHTNING,
+        METEOR_STRIKE,
         INFERNO_NOVA,
         FIRE_BURST,
         LIGHTNING_BURST,
         FROST_BURST,
+        BLEED_BURST,
         ARROW_SPARK
     }
 
@@ -26,6 +33,8 @@ public final class SpellEffect {
     public final Color primaryColor;
     public final Color secondaryColor;
     public final int followEntityId;
+    public double[] chainX; // Optional polyline vertices for CHAIN_LIGHTNING
+    public double[] chainY;
     public double elapsed = 0.0;
 
     public SpellEffect(

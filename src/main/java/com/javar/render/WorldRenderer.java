@@ -296,6 +296,17 @@ public final class WorldRenderer {
                     g.fillPolygon(tx, ty, 3);
                     g.setStroke(new java.awt.BasicStroke(1f));
                 }
+                case THROWING_DAGGER -> {
+                    g.rotate(proj.spinAngle);
+                    g.setColor(new Color(220, 60, 90, 120));
+                    g.drawOval(-10, -10, 20, 20);
+                    g.setColor(new Color(220, 230, 240));
+                    int[] bx = {12, 0, -4, 0};
+                    int[] by = {0, -4, 0, 4};
+                    g.fillPolygon(bx, by, 4);
+                    g.setColor(new Color(145, 95, 50));
+                    g.fillRect(-10, -2, 7, 4);
+                }
                 case FIREBOLT -> {
                     g.setColor(new Color(255, 100, 25, 120));
                     g.fillOval(-26, -9, 32, 18);
@@ -392,7 +403,107 @@ public final class WorldRenderer {
                     }
                     g.setStroke(new java.awt.BasicStroke(1f));
                 }
-                case FIRE_BURST, LIGHTNING_BURST, FROST_BURST, ARROW_SPARK -> {
+                case EARTHSHATTER -> {
+                    int r = (int) (fx.maxRadius * t);
+                    g.setColor(fx.primaryColor);
+                    g.setStroke(new java.awt.BasicStroke(6.0f * (1f - (float) t * 0.5f)));
+                    g.drawOval(sx - r, sy - (int) (r * 0.72), r * 2, (int) (r * 1.44));
+                    // 8 jagged seismic ground fissure lines + flying rock shards
+                    g.setStroke(new java.awt.BasicStroke(3.0f));
+                    for (int i = 0; i < 8; i++) {
+                        double ang = i * (Math.PI / 4.0);
+                        int midX = sx + (int) (Math.cos(ang + 0.14) * r * 0.55);
+                        int midY = sy + (int) (Math.sin(ang + 0.14) * r * 0.42);
+                        int endX = sx + (int) (Math.cos(ang) * r);
+                        int endY = sy + (int) (Math.sin(ang) * r * 0.72);
+                        g.setColor(fx.primaryColor);
+                        g.drawLine(sx, sy, midX, midY);
+                        g.drawLine(midX, midY, endX, endY);
+                        g.setColor(fx.secondaryColor);
+                        g.fillRect(endX - 4, endY - 4 - (int) (Math.sin(t * Math.PI) * 18), 8, 8);
+                    }
+                    g.setStroke(new java.awt.BasicStroke(1f));
+                }
+                case SHADOW_CLONE -> {
+                    int r = (int) (24 + t * 24);
+                    g.setColor(fx.secondaryColor);
+                    g.fillOval(sx - 18, sy - 26, 36, 52);
+                    g.setColor(fx.primaryColor);
+                    g.setStroke(new java.awt.BasicStroke(2.5f));
+                    g.drawOval(sx - r, sy - r, r * 2, r * 2);
+                    g.setStroke(new java.awt.BasicStroke(1f));
+                }
+                case SHADOW_CROSS -> {
+                    int len = (int) (fx.maxRadius * (0.4 + 0.6 * t));
+                    g.setStroke(new java.awt.BasicStroke(7.0f * (1f - (float) t * 0.4f)));
+                    g.setColor(fx.primaryColor);
+                    g.drawLine(sx - len, sy - len, sx + len, sy + len);
+                    g.drawLine(sx + len, sy - len, sx - len, sy + len);
+                    g.setStroke(new java.awt.BasicStroke(2.5f));
+                    g.setColor(fx.secondaryColor);
+                    g.drawLine(sx - len, sy - len, sx + len, sy + len);
+                    g.drawLine(sx + len, sy - len, sx - len, sy + len);
+                    g.setStroke(new java.awt.BasicStroke(1f));
+                }
+                case CHAIN_LIGHTNING -> {
+                    if (fx.chainX != null && fx.chainX.length >= 2) {
+                        for (int i = 0; i < fx.chainX.length - 1; i++) {
+                            int x1 = camera.screenX(fx.chainX[i]);
+                            int y1 = camera.screenY(fx.chainY[i]);
+                            int x2 = camera.screenX(fx.chainX[i + 1]);
+                            int y2 = camera.screenY(fx.chainY[i + 1]);
+                            int mx1 = (x1 * 2 + x2) / 3 + ((i % 2 == 0) ? 14 : -14);
+                            int my1 = (y1 * 2 + y2) / 3 + ((i % 2 == 0) ? -12 : 12);
+                            int mx2 = (x1 + x2 * 2) / 3 + ((i % 2 == 0) ? -14 : 14);
+                            int my2 = (y1 + y2 * 2) / 3 + ((i % 2 == 0) ? 12 : -12);
+
+                            g.setColor(fx.primaryColor);
+                            g.setStroke(new java.awt.BasicStroke(6.0f));
+                            g.drawLine(x1, y1, mx1, my1);
+                            g.drawLine(mx1, my1, mx2, my2);
+                            g.drawLine(mx2, my2, x2, y2);
+
+                            g.setColor(fx.secondaryColor);
+                            g.setStroke(new java.awt.BasicStroke(2.2f));
+                            g.drawLine(x1, y1, mx1, my1);
+                            g.drawLine(mx1, my1, mx2, my2);
+                            g.drawLine(mx2, my2, x2, y2);
+                        }
+                        g.setStroke(new java.awt.BasicStroke(1f));
+                    }
+                }
+                case METEOR_STRIKE -> {
+                    if (t < 0.42) {
+                        // Falling blazing meteor streak + crimson target rune on ground
+                        double fallT = t / 0.42;
+                        int runeR = 32;
+                        g.setColor(new Color(255, 65, 35, 190));
+                        g.setStroke(new java.awt.BasicStroke(2.2f));
+                        g.drawOval(sx - runeR, sy - runeR / 2, runeR * 2, runeR);
+
+                        int startX = sx + 120;
+                        int startY = sy - 240;
+                        int curX = (int) (startX + (sx - startX) * fallT);
+                        int curY = (int) (startY + (sy - startY) * fallT);
+                        g.setColor(fx.primaryColor);
+                        g.setStroke(new java.awt.BasicStroke(10f));
+                        g.drawLine(curX + 26, curY - 52, curX, curY);
+                        g.setColor(fx.secondaryColor);
+                        g.fillOval(curX - 12, curY - 12, 24, 24);
+                        g.setStroke(new java.awt.BasicStroke(1f));
+                    } else {
+                        // Crater explosion shockwave!
+                        double expT = (t - 0.42) / 0.58;
+                        int r = (int) (fx.maxRadius * expT);
+                        g.setColor(fx.primaryColor);
+                        g.setStroke(new java.awt.BasicStroke(7.0f * (1f - (float) expT * 0.5f)));
+                        g.drawOval(sx - r, sy - r, r * 2, r * 2);
+                        g.setColor(fx.secondaryColor);
+                        g.fillOval(sx - r / 3, sy - r / 3, (r * 2) / 3, (r * 2) / 3);
+                        g.setStroke(new java.awt.BasicStroke(1f));
+                    }
+                }
+                case FIRE_BURST, LIGHTNING_BURST, FROST_BURST, BLEED_BURST, ARROW_SPARK -> {
                     int r = (int) (8 + fx.maxRadius * t);
                     g.setColor(fx.primaryColor);
                     g.setStroke(new java.awt.BasicStroke(3.0f));

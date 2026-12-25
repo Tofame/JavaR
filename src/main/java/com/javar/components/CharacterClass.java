@@ -6,27 +6,27 @@ package com.javar.components;
 public enum CharacterClass {
     WARRIOR(
             "Warrior",
-            "Frontline bruiser with heavy armor & Whirlwind.",
+            "Frontline juggernaut with Whirlwind & Earthshatter.",
             210, 80, 14, 7, 235.0,
-            "Whirlwind", 25, 3.0
+            "Whirlwind / Earthshatter", 22, 2.8
     ),
     ROGUE(
             "Rogue",
-            "Agile dual-wielder with high crit & burst.",
+            "Lethal assassin with Shadow Step & Fan of Knives.",
             150, 110, 16, 3, 280.0,
-            "Energy Bolt", 16, 1.3
+            "Shadow Step / Fan of Knives", 22, 2.6
     ),
     SORCERER(
             "Sorcerer",
-            "High mana spellcaster with Flame Strike & Nova.",
+            "Arcane nuker with Chain Lightning & Meteor Storm.",
             130, 220, 11, 2, 245.0,
-            "Inferno Nova", 40, 4.8
+            "Chain Lightning / Meteors", 24, 2.2
     ),
     BOWMAN(
             "Bowman",
-            "Ranged marksman firing arrows & Arrow Volley.",
+            "Ranged marksman with Power Shot & Arrow Volley.",
             155, 130, 13, 4, 265.0,
-            "Arrow Volley", 26, 3.2
+            "Power Shot / Arrow Volley", 18, 2.0
     );
 
     public final String displayName;

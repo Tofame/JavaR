@@ -10,60 +10,21 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Registry of all castable spells available for the customizable action bar.
+ * Registry of distinct, high-impact class spells and shared utility spells.
  */
 public final class SpellRegistry {
 
     private static final Map<String, SpellDefinition> SPELLS = new LinkedHashMap<>();
 
     static {
+        // Shared Utility
         register(new SpellDefinition(
                 "light_heal", "Light Heal", "Heal",
-                "Restores 50 HP immediately.",
+                "Restores 55 HP with a radiant aura.",
                 SpellTargetMode.SELF,
-                15, 1.5, 0, 0, 0.0, 50,
+                15, 1.5, 0, 0, 0.0, 55,
                 5, SoundId.SFX_POWERUP, false, false,
-                new Color(70, 220, 140)
-        ));
-        register(new SpellDefinition(
-                "great_heal", "Great Heal", "Gr.Heal",
-                "Restores 135 HP immediately.",
-                SpellTargetMode.SELF,
-                38, 4.0, 0, 0, 0.0, 135,
-                5, SoundId.SFX_POWERUP, false, false,
-                new Color(45, 240, 110)
-        ));
-        register(new SpellDefinition(
-                "flame_strike", "Flame Strike", "Flame",
-                "Blasts locked target with fire & burn DoT.",
-                SpellTargetMode.LOCKED_TARGET,
-                20, 1.8, 300, 14, 1.35, 0,
-                0, SoundId.SFX_BURNING, true, false,
-                new Color(255, 125, 45)
-        ));
-        register(new SpellDefinition(
-                "energy_bolt", "Energy Bolt", "Bolt",
-                "Fast ranged arcane strike on locked target.",
-                SpellTargetMode.LOCKED_TARGET,
-                16, 1.3, 330, 12, 1.20, 0,
-                5, SoundId.SFX_PARRY, false, false,
-                new Color(95, 185, 255)
-        ));
-        register(new SpellDefinition(
-                "whirlwind", "Whirlwind", "Cleave",
-                "360° melee cleave hitting all nearby foes.",
-                SpellTargetMode.AOE_SELF,
-                25, 3.0, 140, 10, 1.75, 0,
-                5, SoundId.SFX_HIT_MONSTER, false, false,
-                new Color(235, 195, 85)
-        ));
-        register(new SpellDefinition(
-                "inferno_nova", "Inferno Nova", "Nova",
-                "Erupts in fire around you, burning nearby foes.",
-                SpellTargetMode.AOE_SELF,
-                40, 4.8, 190, 20, 1.55, 0,
-                0, SoundId.SFX_BURNING, true, false,
-                new Color(240, 72, 72)
+                new Color(70, 225, 140)
         ));
         register(new SpellDefinition(
                 "swift_haste", "Swift Haste", "Haste",
@@ -73,9 +34,65 @@ public final class SpellRegistry {
                 5, SoundId.SFX_POWERUP, false, true,
                 new Color(185, 120, 255)
         ));
+
+        // Warrior Signatures
+        register(new SpellDefinition(
+                "whirlwind", "Whirlwind", "Cleave",
+                "360° dual-blade cyclone slashing all nearby foes.",
+                SpellTargetMode.AOE_SELF,
+                22, 2.8, 145, 12, 1.75, 0,
+                5, SoundId.SFX_HIT_MONSTER, false, false,
+                new Color(245, 195, 75)
+        ));
+        register(new SpellDefinition(
+                "earthshatter", "Earthshatter", "Shatter",
+                "Slams the ground, dealing AoE damage & stunning foes for 1.5s.",
+                SpellTargetMode.AOE_SELF,
+                30, 4.5, 175, 18, 1.60, 0,
+                5, SoundId.SFX_PARRY, false, false,
+                new Color(225, 145, 65)
+        ));
+
+        // Rogue Signatures
+        register(new SpellDefinition(
+                "shadow_step", "Shadow Step", "ShdwStep",
+                "Blinks behind locked target for a guaranteed critical cross-slash.",
+                SpellTargetMode.LOCKED_TARGET,
+                22, 3.0, 290, 20, 2.05, 0,
+                5, SoundId.SFX_PARRY, false, false,
+                new Color(180, 75, 245)
+        ));
+        register(new SpellDefinition(
+                "fan_of_knives", "Fan of Knives", "Knives",
+                "Hurls 7 spinning daggers in a wide arc, inflicting Bleeding.",
+                SpellTargetMode.LOCKED_TARGET,
+                24, 2.6, 260, 9, 1.15, 0,
+                5, SoundId.SFX_HIT_MONSTER, false, false,
+                new Color(230, 70, 95)
+        ));
+
+        // Sorcerer Signatures
+        register(new SpellDefinition(
+                "chain_lightning", "Chain Lightning", "Ch.Bolt",
+                "Arcs crackling lightning across up to 4 enemies!",
+                SpellTargetMode.LOCKED_TARGET,
+                24, 2.2, 340, 20, 1.55, 0,
+                5, SoundId.SFX_PARRY, false, false,
+                new Color(90, 200, 255)
+        ));
+        register(new SpellDefinition(
+                "meteor_storm", "Meteor Storm", "Meteors",
+                "Calls down 3 blazing meteors that scorch & burn foes in an area.",
+                SpellTargetMode.LOCKED_TARGET,
+                38, 4.5, 340, 24, 1.70, 0,
+                0, SoundId.SFX_BURNING, true, false,
+                new Color(255, 95, 40)
+        ));
+
+        // Bowman Signatures
         register(new SpellDefinition(
                 "power_shot", "Power Shot", "PwrShot",
-                "Piercing fire-tipped arrow with high crit burst.",
+                "Piercing flame-tipped arrow with high crit burst.",
                 SpellTargetMode.LOCKED_TARGET,
                 18, 2.0, 390, 18, 1.65, 0,
                 0, SoundId.SFX_PARRY, true, false,

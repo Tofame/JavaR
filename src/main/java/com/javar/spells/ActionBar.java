@@ -20,9 +20,11 @@ public final class ActionBar {
     private static final List<ActionPreset> CYCLE_PRESETS = List.of(
             new ActionPreset(ActionBarSlot.Kind.SPELL, "light_heal"),
             new ActionPreset(ActionBarSlot.Kind.SPELL, "whirlwind"),
-            new ActionPreset(ActionBarSlot.Kind.SPELL, "flame_strike"),
-            new ActionPreset(ActionBarSlot.Kind.SPELL, "energy_bolt"),
-            new ActionPreset(ActionBarSlot.Kind.SPELL, "inferno_nova"),
+            new ActionPreset(ActionBarSlot.Kind.SPELL, "earthshatter"),
+            new ActionPreset(ActionBarSlot.Kind.SPELL, "shadow_step"),
+            new ActionPreset(ActionBarSlot.Kind.SPELL, "fan_of_knives"),
+            new ActionPreset(ActionBarSlot.Kind.SPELL, "chain_lightning"),
+            new ActionPreset(ActionBarSlot.Kind.SPELL, "meteor_storm"),
             new ActionPreset(ActionBarSlot.Kind.SPELL, "power_shot"),
             new ActionPreset(ActionBarSlot.Kind.SPELL, "arrow_volley"),
             new ActionPreset(ActionBarSlot.Kind.SPELL, "swift_haste"),
@@ -44,14 +46,14 @@ public final class ActionBar {
 
         String sig1 = switch (cls) {
             case WARRIOR -> "whirlwind";
-            case ROGUE -> "energy_bolt";
-            case SORCERER -> "flame_strike";
+            case ROGUE -> "shadow_step";
+            case SORCERER -> "chain_lightning";
             case BOWMAN -> "power_shot";
         };
         String sig2 = switch (cls) {
-            case WARRIOR -> "flame_strike";
-            case ROGUE -> "swift_haste";
-            case SORCERER -> "inferno_nova";
+            case WARRIOR -> "earthshatter";
+            case ROGUE -> "fan_of_knives";
+            case SORCERER -> "meteor_storm";
             case BOWMAN -> "arrow_volley";
         };
 

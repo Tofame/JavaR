@@ -84,17 +84,14 @@ class ActionBarAndCombatTest {
         assertTrue(sStats.health < 120, "Auto-attack should damage locked target within melee range");
 
         int hpAfterAuto = sStats.health;
-        // Let monster invuln window expire, then cast targeted Flame Strike (flies as a Firebolt projectile)
+        // Let monster invuln window expire, then cast targeted Chain Lightning!
         world.update(0.2);
-        world.events().emit(new GameplayEvents.CastSpellEvent(player, "flame_strike"));
-        for (int i = 0; i < 15; i++) {
-            world.update(0.03);
-        }
+        world.events().emit(new GameplayEvents.CastSpellEvent(player, "chain_lightning"));
+        world.update(0.05);
 
-        assertTrue(sStats.health < hpAfterAuto, "Flame Strike projectile should hit locked target");
+        assertTrue(sStats.health < hpAfterAuto, "Chain Lightning should hit locked target");
         assertTrue(pStats.mana < 200, "Spell should consume mana");
-        assertTrue(session.actionBar.remainingCooldown("flame_strike") > 0, "Spell should enter cooldown");
-        assertFalse(world.require(slime, ConditionSet.class).active.isEmpty(), "Flame Strike should apply burn condition");
+        assertTrue(session.actionBar.remainingCooldown("chain_lightning") > 0, "Spell should enter cooldown");
     }
 
     @Test
@@ -163,5 +160,15 @@ class ActionBarAndCombatTest {
         assertEquals(3, pack.countRecursive("health_potion"));
         assertTrue(pack.consumeOneRecursive("health_potion"));
         assertEquals(2, pack.countRecursive("health_potion"));
+
+        // Verify NO class has duplicate spells on its default ActionBar!
+        for (CharacterClass cls : CharacterClass.values()) {
+            bar.populateDefaults(cls);
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            for (int i = 0; i < bar.slotCount(); i++) {
+                assertTrue(seen.add(bar.slot(i).actionId),
+                        "Duplicate action in default bar for " + cls + ": " + bar.slot(i).actionId);
+            }
+        }
     }
 }

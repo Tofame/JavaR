@@ -42,6 +42,7 @@ public final class ProjectileSystem implements GameSystem {
             tr.x += stepX;
             tr.y += stepY;
             proj.traveled += Math.hypot(stepX, stepY);
+            proj.spinAngle += dt * 22.0;
 
             if (proj.traveled >= proj.maxRange) {
                 world.destroyEntity(projId);
@@ -109,6 +110,9 @@ public final class ProjectileSystem implements GameSystem {
         if (proj.appliesSlow) {
             EntitySpawners.addCondition(world, targetId, new ConditionInstance(ConditionType.PARALYZE, 0, 40, -1, 3.5, -1));
         }
+        if (proj.appliesBleed) {
+            EntitySpawners.addCondition(world, targetId, new ConditionInstance(ConditionType.BLEEDING, 1, 7, 1.4, 4.5, -1));
+        }
 
         Color popupColor = proj.critical ? new Color(255, 210, 65)
                 : (proj.appliesBurn ? new Color(255, 130, 55) : (proj.appliesSlow ? new Color(115, 215, 255) : Color.WHITE));
@@ -140,6 +144,9 @@ public final class ProjectileSystem implements GameSystem {
             case FROST_ARROW -> EntitySpawners.spawnSpellEffect(
                     world, SpellEffect.Kind.FROST_BURST, x, y, 0.36, 44,
                     new Color(110, 220, 255), new Color(225, 250, 255), -1);
+            case THROWING_DAGGER -> EntitySpawners.spawnSpellEffect(
+                    world, SpellEffect.Kind.BLEED_BURST, x, y, 0.30, 34,
+                    new Color(225, 45, 75), new Color(255, 165, 180), -1);
             case ARROW -> EntitySpawners.spawnSpellEffect(
                     world, SpellEffect.Kind.ARROW_SPARK, x, y, 0.22, 26,
                     new Color(245, 235, 190), Color.WHITE, -1);
