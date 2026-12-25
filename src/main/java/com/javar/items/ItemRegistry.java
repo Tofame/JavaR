@@ -113,10 +113,15 @@ public final class ItemRegistry {
                 "objects/coin_bronze.png", null, DirectionalDepth.ALWAYS_ABOVE, 0,
                 5, 0, 0, 0, 12, 6, 0, false, false, false, 175, false));
 
-        register(equip("traveler_pack", "Explorer's Pack", "Sturdy cloak & pack for long expeditions.",
+        register(equip("traveler_pack", "Explorer's Pack", "12-slot backpack container. Click to open!",
                 ItemRarity.UNCOMMON, EquipmentSlot.BACK,
                 "objects/tent.png", null, DirectionalDepth.BACK_CAPE, 5,
                 0, 2, 15, 15, 0, 4, 0, false, false, false, 60, false));
+
+        register(equip("leather_pouch", "Supply Pouch", "8-slot nested pouch that fits inside any backpack.",
+                ItemRarity.COMMON, EquipmentSlot.BACK,
+                "objects/chest.png", null, DirectionalDepth.BACK_CAPE, 5,
+                0, 0, 0, 0, 0, 0, 0, false, false, false, 30, false));
 
         // --- Consumables & Keys ---
         register(new ItemDefinition(

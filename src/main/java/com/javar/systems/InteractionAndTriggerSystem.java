@@ -154,9 +154,9 @@ public final class InteractionAndTriggerSystem implements GameSystem {
                 if (vis != null) {
                     vis.sheetPath = "objects/chest_opened.png";
                 }
-                if (inv != null && tag.lootItemId != null) {
+                if (tag.lootItemId != null) {
                     ItemDefinition def = ItemRegistry.get(tag.lootItemId);
-                    inv.addItem(new ItemInstance(def, Math.max(1, tag.lootQuantity)));
+                    EntitySpawners.givePlayerItem(world, actorId, new ItemInstance(def, Math.max(1, tag.lootQuantity)));
                     session.openDialogue("Treasure Chest", "You opened the chest and found:\n" + def.name() + " x" + Math.max(1, tag.lootQuantity) + "!");
                     EntitySpawners.spawnFloatingText(world, "+" + def.name(), new Color(255, 215, 80), objTr.x, objTr.y);
                 } else {
@@ -168,9 +168,7 @@ public final class InteractionAndTriggerSystem implements GameSystem {
                 if (tag.opened) {
                     return;
                 }
-                ItemInstance key = inv != null ? inv.findById("iron_key") : null;
-                if (key != null) {
-                    inv.consumeOne(key);
+                if (EntitySpawners.consumePlayerItem(world, actorId, "iron_key")) {
                     tag.opened = true;
                     Collider col = world.get(objId, Collider.class);
                     if (col != null) {

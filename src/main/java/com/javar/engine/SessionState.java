@@ -1,10 +1,13 @@
 package com.javar.engine;
 
 import com.javar.ecs.EntityId;
+import com.javar.items.ItemInstance;
 import com.javar.spells.ActionBar;
 import com.javar.world.WorldTrigger;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 
 /**
@@ -19,6 +22,9 @@ public final class SessionState {
     public int lockedTargetId = EntityId.INVALID;
     public final ActionBar actionBar = new ActionBar();
     public final List<Integer> battleListEntries = new ArrayList<>();
+    public final DragState drag = new DragState();
+    public final Deque<ItemInstance> openContainerStack = new ArrayDeque<>();
+    public boolean backpackPanelOpen = true;
 
     public String dialogueSpeaker = "";
     public String dialogueText = "";

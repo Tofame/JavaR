@@ -137,4 +137,31 @@ class ActionBarAndCombatTest {
         assertTrue(sStats.health < 120, "Flying arrow should hit locked ranged target");
         assertFalse(world.require(slime, ConditionSet.class).active.isEmpty(), "Flaming arrow should apply burn DoT");
     }
+
+    @Test
+    void actionBarDefaultsHaveHealOnF1AndSupportDragSwapAndNestedBackpacks() {
+        ActionBar bar = new ActionBar();
+        bar.populateDefaults(CharacterClass.BOWMAN);
+        assertEquals("light_heal", bar.slot(0).actionId, "F1 must default to Heal");
+        assertEquals(KeyEvent.VK_F1, bar.slot(0).keyCode);
+        assertEquals("power_shot", bar.slot(1).actionId);
+        assertEquals("arrow_volley", bar.slot(2).actionId);
+        assertEquals("health_potion", bar.slot(3).actionId);
+        assertEquals("mana_crystal", bar.slot(4).actionId);
+
+        bar.swapSlotActions(0, 1);
+        assertEquals("power_shot", bar.slot(0).actionId);
+        assertEquals("light_heal", bar.slot(1).actionId);
+        assertEquals(KeyEvent.VK_F1, bar.slot(0).keyCode, "Keybinds stay anchored to slots on drag swap");
+
+        // Nested Backpack container test
+        ItemInstance pack = new ItemInstance(ItemRegistry.get("traveler_pack"));
+        ItemInstance pouch = new ItemInstance(ItemRegistry.get("leather_pouch"));
+        pouch.addToContainer(new ItemInstance(ItemRegistry.get("health_potion"), 3));
+        pack.addToContainer(pouch);
+
+        assertEquals(3, pack.countRecursive("health_potion"));
+        assertTrue(pack.consumeOneRecursive("health_potion"));
+        assertEquals(2, pack.countRecursive("health_potion"));
+    }
 }

@@ -7,6 +7,7 @@ import com.javar.components.CombatState;
 import com.javar.components.Equipment;
 import com.javar.components.Faction;
 import com.javar.components.FloatingText;
+import com.javar.components.GroundItem;
 import com.javar.components.Identity;
 import com.javar.components.Projectile;
 import com.javar.components.SpellEffect;
@@ -51,6 +52,7 @@ public final class WorldRenderer {
         SessionState session = world.requireResource(SessionState.class);
 
         drawTiles(g, map, camera, assets);
+        drawGroundItems(g, world, camera, assets);
         drawEffects(g, world, camera, assets, 0);
         drawEntitiesYSorted(g, world, camera, assets, session);
         drawEffects(g, world, camera, assets, 1);
@@ -83,6 +85,28 @@ public final class WorldRenderer {
                 g.drawImage(img, sx - ox, sy - oy, null);
             }
         }
+    }
+
+    private void drawGroundItems(Graphics2D g, World world, Camera camera, AssetManager assets) {
+        world.forEach(GroundItem.class, Transform.class, (id, ground, tr) -> {
+            int sx = camera.screenX(tr.x);
+            int sy = camera.screenY(tr.y);
+            if (sx < -64 || sx > GameConfig.SCREEN_WIDTH + 64 || sy < -64 || sy > GameConfig.SCREEN_HEIGHT + 64) {
+                return;
+            }
+            Color rarityCol = ground.item.definition().rarity().color;
+            g.setColor(new Color(rarityCol.getRed(), rarityCol.getGreen(), rarityCol.getBlue(), 70));
+            g.fillOval(sx - 2, sy + 18, 40, 18);
+
+            BufferedImage icon = assets.getRawImage(ground.item.definition().iconPath());
+            if (icon != null) {
+                g.drawImage(icon, sx, sy, 36, 36, null);
+            }
+            if (ground.item.quantity() > 1) {
+                g.setFont(NAME_FONT);
+                UiStyle.drawShadowText(g, "x" + ground.item.quantity(), sx + 22, sy + 34, Color.WHITE);
+            }
+        });
     }
 
     private void drawEntitiesYSorted(Graphics2D g, World world, Camera camera, AssetManager assets, SessionState session) {

@@ -6,19 +6,26 @@ import java.awt.event.MouseEvent;
 import java.util.BitSet;
 
 /**
- * Thread-safe keyboard and mouse input snapshot distinguishing held state from single-tick edge events.
+ * Thread-safe keyboard and mouse input snapshot supporting clicks, drags, and releases.
  */
 public final class InputState {
+
+    public record DragRelease(int startX, int startY, int endX, int endY) {
+    }
 
     private final BitSet held = new BitSet(512);
     private final BitSet justPressed = new BitSet(512);
 
     private int mouseX = -1;
     private int mouseY = -1;
-    private boolean leftClicked = false;
-    private boolean rightClicked = false;
-    private int clickX = -1;
-    private int clickY = -1;
+    private boolean leftDown = false;
+    private boolean leftJustPressed = false;
+    private boolean rightJustPressed = false;
+    private int pressX = -1;
+    private int pressY = -1;
+    private int rightClickX = -1;
+    private int rightClickY = -1;
+    private DragRelease pendingLeftRelease = null;
     private int lastPressedKeyCode = -1;
 
     public synchronized void onKeyPressed(int keyCode) {
@@ -47,41 +54,43 @@ public final class InputState {
     public synchronized void onMousePressed(int button, int x, int y) {
         this.mouseX = x;
         this.mouseY = y;
-        this.clickX = x;
-        this.clickY = y;
         if (button == MouseEvent.BUTTON1) {
-            this.leftClicked = true;
+            this.leftDown = true;
+            this.leftJustPressed = true;
+            this.pressX = x;
+            this.pressY = y;
         } else if (button == MouseEvent.BUTTON3) {
-            this.rightClicked = true;
+            this.rightJustPressed = true;
+            this.rightClickX = x;
+            this.rightClickY = y;
+        }
+    }
+
+    public synchronized void onMouseReleased(int button, int x, int y) {
+        this.mouseX = x;
+        this.mouseY = y;
+        if (button == MouseEvent.BUTTON1 && this.leftDown) {
+            this.leftDown = false;
+            this.pendingLeftRelease = new DragRelease(this.pressX, this.pressY, x, y);
         }
     }
 
     public synchronized void clearAll() {
         held.clear();
         justPressed.clear();
-        leftClicked = false;
-        rightClicked = false;
+        leftDown = false;
+        leftJustPressed = false;
+        rightJustPressed = false;
+        pendingLeftRelease = null;
         lastPressedKeyCode = -1;
     }
 
     public synchronized void clearJustPressed() {
         justPressed.clear();
-        leftClicked = false;
-        rightClicked = false;
+        leftJustPressed = false;
+        rightJustPressed = false;
+        pendingLeftRelease = null;
         lastPressedKeyCode = -1;
-    }
-
-    public synchronized int consumeAnyPressedKey() {
-        int key = lastPressedKeyCode;
-        lastPressedKeyCode = -1;
-        if (key >= 0 && key < 512) {
-            justPressed.clear(key);
-        }
-        return key;
-    }
-
-    public synchronized boolean isShiftHeld() {
-        return isHeld(KeyEvent.VK_SHIFT);
     }
 
     public synchronized boolean isHeld(int keyCode) {
@@ -96,6 +105,15 @@ public final class InputState {
         return false;
     }
 
+    public synchronized int consumeAnyPressedKey() {
+        int key = lastPressedKeyCode;
+        lastPressedKeyCode = -1;
+        if (key >= 0 && key < 512) {
+            justPressed.clear(key);
+        }
+        return key;
+    }
+
     public synchronized int mouseX() {
         return mouseX;
     }
@@ -104,20 +122,34 @@ public final class InputState {
         return mouseY;
     }
 
+    public synchronized boolean isLeftDown() {
+        return leftDown;
+    }
+
     public synchronized Point consumeLeftClick() {
-        if (!leftClicked) {
+        if (!leftJustPressed) {
             return null;
         }
-        leftClicked = false;
-        return new Point(clickX, clickY);
+        leftJustPressed = false;
+        return new Point(pressX, pressY);
     }
 
     public synchronized Point consumeRightClick() {
-        if (!rightClicked) {
+        if (!rightJustPressed) {
             return null;
         }
-        rightClicked = false;
-        return new Point(clickX, clickY);
+        rightJustPressed = false;
+        return new Point(rightClickX, rightClickY);
+    }
+
+    public synchronized DragRelease consumeLeftRelease() {
+        DragRelease rel = pendingLeftRelease;
+        pendingLeftRelease = null;
+        return rel;
+    }
+
+    public synchronized boolean isShiftHeld() {
+        return isHeld(KeyEvent.VK_SHIFT);
     }
 
     public synchronized boolean isMoveUp() {

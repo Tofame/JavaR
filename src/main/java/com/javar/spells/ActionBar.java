@@ -9,22 +9,22 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Customizable 8-slot spell & item hotbar supporting arbitrary keybinding (F1-F12, 1-9, letters, etc.)
- * and per-spell cooldown tracking.
+ * Focused 6-slot spell & item action bar:
+ * F1 = Heal, F2 & F3 = Class Signature Spells, F4 = HP Potion, F5 = Mana Crystal, F6 = Flex Slot.
+ * Supports drag-and-drop slot swapping, dropping items from backpack, and arbitrary key rebinding.
  */
 public final class ActionBar {
 
-    public static final int SLOT_COUNT = 8;
+    public static final int SLOT_COUNT = 6;
 
     private static final List<ActionPreset> CYCLE_PRESETS = List.of(
+            new ActionPreset(ActionBarSlot.Kind.SPELL, "light_heal"),
+            new ActionPreset(ActionBarSlot.Kind.SPELL, "whirlwind"),
             new ActionPreset(ActionBarSlot.Kind.SPELL, "flame_strike"),
             new ActionPreset(ActionBarSlot.Kind.SPELL, "energy_bolt"),
+            new ActionPreset(ActionBarSlot.Kind.SPELL, "inferno_nova"),
             new ActionPreset(ActionBarSlot.Kind.SPELL, "power_shot"),
             new ActionPreset(ActionBarSlot.Kind.SPELL, "arrow_volley"),
-            new ActionPreset(ActionBarSlot.Kind.SPELL, "whirlwind"),
-            new ActionPreset(ActionBarSlot.Kind.SPELL, "inferno_nova"),
-            new ActionPreset(ActionBarSlot.Kind.SPELL, "light_heal"),
-            new ActionPreset(ActionBarSlot.Kind.SPELL, "great_heal"),
             new ActionPreset(ActionBarSlot.Kind.SPELL, "swift_haste"),
             new ActionPreset(ActionBarSlot.Kind.ITEM, "health_potion"),
             new ActionPreset(ActionBarSlot.Kind.ITEM, "mana_crystal")
@@ -42,27 +42,25 @@ public final class ActionBar {
         cooldowns.clear();
         rebindingSlotIndex = -1;
 
-        String primarySpell = switch (cls) {
+        String sig1 = switch (cls) {
             case WARRIOR -> "whirlwind";
             case ROGUE -> "energy_bolt";
             case SORCERER -> "flame_strike";
             case BOWMAN -> "power_shot";
         };
-        String secondarySpell = switch (cls) {
+        String sig2 = switch (cls) {
             case WARRIOR -> "flame_strike";
-            case ROGUE -> "whirlwind";
+            case ROGUE -> "swift_haste";
             case SORCERER -> "inferno_nova";
             case BOWMAN -> "arrow_volley";
         };
 
-        slots[0] = new ActionBarSlot(ActionBarSlot.Kind.SPELL, primarySpell, KeyEvent.VK_F1);
-        slots[1] = new ActionBarSlot(ActionBarSlot.Kind.SPELL, secondarySpell, KeyEvent.VK_F2);
-        slots[2] = new ActionBarSlot(ActionBarSlot.Kind.SPELL, "light_heal", KeyEvent.VK_F3);
-        slots[3] = new ActionBarSlot(ActionBarSlot.Kind.SPELL, "great_heal", KeyEvent.VK_F4);
-        slots[4] = new ActionBarSlot(ActionBarSlot.Kind.SPELL, "swift_haste", KeyEvent.VK_F5);
-        slots[5] = new ActionBarSlot(ActionBarSlot.Kind.SPELL, "inferno_nova", KeyEvent.VK_F6);
-        slots[6] = new ActionBarSlot(ActionBarSlot.Kind.ITEM, "health_potion", KeyEvent.VK_F7);
-        slots[7] = new ActionBarSlot(ActionBarSlot.Kind.ITEM, "mana_crystal", KeyEvent.VK_F8);
+        slots[0] = new ActionBarSlot(ActionBarSlot.Kind.SPELL, "light_heal", KeyEvent.VK_F1);
+        slots[1] = new ActionBarSlot(ActionBarSlot.Kind.SPELL, sig1, KeyEvent.VK_F2);
+        slots[2] = new ActionBarSlot(ActionBarSlot.Kind.SPELL, sig2, KeyEvent.VK_F3);
+        slots[3] = new ActionBarSlot(ActionBarSlot.Kind.ITEM, "health_potion", KeyEvent.VK_F4);
+        slots[4] = new ActionBarSlot(ActionBarSlot.Kind.ITEM, "mana_crystal", KeyEvent.VK_F5);
+        slots[5] = new ActionBarSlot(ActionBarSlot.Kind.SPELL, "swift_haste", KeyEvent.VK_F6);
     }
 
     public ActionBarSlot slot(int index) {
@@ -91,9 +89,6 @@ public final class ActionBar {
         this.rebindingSlotIndex = -1;
     }
 
-    /**
-     * Assigns {@code keyCode} to {@code slotIndex}, unbinding any other slot that previously used it.
-     */
     public void bindKey(int slotIndex, int keyCode) {
         if (slotIndex < 0 || slotIndex >= SLOT_COUNT) {
             return;
@@ -108,8 +103,29 @@ public final class ActionBar {
     }
 
     /**
-     * Cycles the spell/item assigned to {@code slotIndex} through all available spells and potions.
+     * Swaps the spell/item payloads between two action bar slots while keeping their keybinds in place.
      */
+    public void swapSlotActions(int idxA, int idxB) {
+        if (idxA < 0 || idxA >= SLOT_COUNT || idxB < 0 || idxB >= SLOT_COUNT || idxA == idxB) {
+            return;
+        }
+        ActionBarSlot a = slots[idxA];
+        ActionBarSlot b = slots[idxB];
+        ActionBarSlot.Kind tmpKind = a.kind;
+        String tmpId = a.actionId;
+        a.kind = b.kind;
+        a.actionId = b.actionId;
+        b.kind = tmpKind;
+        b.actionId = tmpId;
+    }
+
+    public void assignItem(int slotIndex, String itemId) {
+        if (slotIndex >= 0 && slotIndex < SLOT_COUNT && itemId != null) {
+            slots[slotIndex].kind = ActionBarSlot.Kind.ITEM;
+            slots[slotIndex].actionId = itemId;
+        }
+    }
+
     public void cycleSlotAction(int slotIndex) {
         if (slotIndex < 0 || slotIndex >= SLOT_COUNT) {
             return;

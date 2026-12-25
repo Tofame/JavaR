@@ -100,14 +100,19 @@ public final class EffectAndDeathSystem implements GameSystem {
         if (pInv != null) {
             pInv.gold += goldGain;
             double roll = ThreadLocalRandom.current().nextDouble();
+            ItemInstance drop = null;
             if (roll < 0.30) {
-                pInv.addItem(new ItemInstance(ItemRegistry.get("steel_arrows"), 15));
+                drop = new ItemInstance(ItemRegistry.get("steel_arrows"), 15);
             } else if (roll < 0.55) {
-                pInv.addItem(new ItemInstance(ItemRegistry.get("health_potion"), 1));
-            } else if (roll < 0.70) {
-                pInv.addItem(new ItemInstance(ItemRegistry.get("flaming_arrows"), 10));
-            } else if (roll < 0.80) {
-                pInv.addItem(new ItemInstance(ItemRegistry.get("hunters_ring"), 1));
+                drop = new ItemInstance(ItemRegistry.get("health_potion"), 1);
+            } else if (roll < 0.72) {
+                drop = new ItemInstance(ItemRegistry.get("flaming_arrows"), 10);
+            } else if (roll < 0.85) {
+                drop = new ItemInstance(ItemRegistry.get("hunters_ring"), 1);
+            }
+            if (drop != null && monsterTr != null) {
+                // Drop visible loot right on the ground where the monster died!
+                EntitySpawners.spawnGroundItem(world, drop, monsterTr.x + 12, monsterTr.y + 12);
             }
         }
 

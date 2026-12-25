@@ -94,20 +94,19 @@ public final class PlayerInputSystem implements GameSystem {
     }
 
     private void useQuickConsumable(World world, int playerId, String itemId) {
-        Inventory inv = world.get(playerId, Inventory.class);
         Stats stats = world.get(playerId, Stats.class);
         Transform tr = world.get(playerId, Transform.class);
-        if (inv == null || stats == null || tr == null) {
+        if (stats == null || tr == null) {
             return;
         }
-        ItemInstance item = inv.findById(itemId);
-        if (item == null) {
+        com.javar.items.ItemDefinition def = com.javar.items.ItemRegistry.get(itemId);
+        if (EntitySpawners.countPlayerItem(world, playerId, itemId) <= 0) {
             return;
         }
-        int healed = stats.heal(item.definition().healAmount());
-        int mana = stats.restoreMana(item.definition().manaRestore());
+        int healed = stats.heal(def.healAmount());
+        int mana = stats.restoreMana(def.manaRestore());
         if (healed > 0 || mana > 0) {
-            inv.consumeOne(item);
+            EntitySpawners.consumePlayerItem(world, playerId, itemId);
             if (healed > 0) {
                 EntitySpawners.spawnFloatingText(world, "+" + healed + " HP", new Color(80, 235, 110), tr.x + 20, tr.y);
             }

@@ -12,6 +12,8 @@ import com.javar.components.ConditionSet;
 import com.javar.components.Equipment;
 import com.javar.components.Faction;
 import com.javar.components.FloatingText;
+import com.javar.components.GroundItem;
+import com.javar.components.Inventory;
 import com.javar.components.Projectile;
 import com.javar.components.SpellEffect;
 import com.javar.components.Stats;
@@ -52,6 +54,72 @@ public final class EntitySpawners {
         world.add(id, new Transform(worldX, worldY, Direction.DOWN));
         world.add(id, new VisualEffect(effectId, frameInterval, duration, layer, offsetX, offsetY));
         return id;
+    }
+
+    public static int spawnGroundItem(World world, ItemInstance item, double worldX, double worldY) {
+        int id = world.createEntity();
+        world.add(id, new Transform(worldX, worldY, Direction.DOWN));
+        world.add(id, new GroundItem(item));
+        return id;
+    }
+
+    /**
+     * Adds an item into the player's equipped Backpack container (or drops it on the ground if full/unequipped).
+     */
+    public static boolean givePlayerItem(World world, int playerId, ItemInstance item) {
+        Equipment equip = world.get(playerId, Equipment.class);
+        if (equip != null) {
+            ItemInstance pack = equip.get(com.javar.items.EquipmentSlot.BACK);
+            if (pack != null && pack.isContainer() && pack.addToContainer(item)) {
+                return true;
+            }
+        }
+        Inventory inv = world.get(playerId, Inventory.class);
+        if (inv != null && inv.addItem(item)) {
+            return true;
+        }
+        Transform tr = world.get(playerId, Transform.class);
+        if (tr != null) {
+            spawnGroundItem(world, item, tr.x + 16, tr.y + 16);
+        }
+        return false;
+    }
+
+    public static int countPlayerItem(World world, int playerId, String itemId) {
+        int total = 0;
+        Equipment equip = world.get(playerId, Equipment.class);
+        if (equip != null) {
+            ItemInstance pack = equip.get(com.javar.items.EquipmentSlot.BACK);
+            if (pack != null && pack.isContainer()) {
+                total += pack.countRecursive(itemId);
+            }
+        }
+        Inventory inv = world.get(playerId, Inventory.class);
+        if (inv != null) {
+            ItemInstance found = inv.findById(itemId);
+            if (found != null) {
+                total += found.quantity();
+            }
+        }
+        return total;
+    }
+
+    public static boolean consumePlayerItem(World world, int playerId, String itemId) {
+        Equipment equip = world.get(playerId, Equipment.class);
+        if (equip != null) {
+            ItemInstance pack = equip.get(com.javar.items.EquipmentSlot.BACK);
+            if (pack != null && pack.isContainer() && pack.consumeOneRecursive(itemId)) {
+                return true;
+            }
+        }
+        Inventory inv = world.get(playerId, Inventory.class);
+        if (inv != null) {
+            ItemInstance found = inv.findById(itemId);
+            if (found != null) {
+                return inv.consumeOne(found);
+            }
+        }
+        return false;
     }
 
     public static int spawnFloatingText(World world, String text, Color color, double worldX, double worldY) {

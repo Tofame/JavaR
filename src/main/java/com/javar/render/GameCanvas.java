@@ -64,6 +64,11 @@ public final class GameCanvas extends Canvas {
                 requestFocusInWindow();
                 input.onMousePressed(e.getButton(), toLogicalX(e.getX()), toLogicalY(e.getY()));
             }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                input.onMouseReleased(e.getButton(), toLogicalX(e.getX()), toLogicalY(e.getY()));
+            }
         };
         addMouseListener(mouseAdapter);
         addMouseMotionListener(mouseAdapter);
