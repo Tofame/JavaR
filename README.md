@@ -1,30 +1,45 @@
-# JavaR: Simple RPG Engine
+# JavaR 2.0 — ECS 2D RPG Engine
 
-JavaR is a free and open-source RPG engine written in Java (Anything from /res folder is NOT open source. Only the code is). This project is developed from scratch, following the tutorial series by [RyiSnow](https://www.youtube.com/@RyiSnow/featured). 
-It provides a foundation for creating your own RPG or you can further develop this one.
+JavaR is a data-oriented **Entity Component System (ECS)** 2D RPG engine written in Java 21 with a **Tibia-inspired 4-channel masked paperdoll rendering system**.
+*(Code is open source; assets under `src/main/resources` remain non-open-source.)*
 
-### Support
+## Architecture Highlights
+- **Sparse-Set ECS (`com.javar.ecs`)**: Generational `EntityId` packing, O(1) `ComponentStore<T>` with swap-with-last dense packing, typed `EventBus`, and ordered `UpdatePhase` system pipeline.
+- **Tibia-Style Paperdoll & Mask Engine (`com.javar.appearance`)**:
+  - Classic **133-color Tibia palette** (7 brightness/saturation rows × 19 columns).
+  - Supports both **explicit 4-channel RGBA masks** (Yellow = Head/Hair, Red = Primary, Green = Secondary, Blue = Detail) and **luminance-preserving smart recoloring** (preserves pixel-art outlines, eye highlights, and dual-tone accents).
+  - Per-direction depth ordering (`LEFT_HAND`, `RIGHT_HAND`, `BACK_CAPE`) with an LRU-cached `PaperdollCompositor` so zero pixel blending runs per frame.
+- **Clean Engine & Rendering (`com.javar.engine`, `com.javar.render`)**:
+  - Single-threaded fixed-timestep (`60 Hz`) simulation loop + triple-buffered `BufferStrategy` rendering.
+  - Culled tilemap rendering, Y-sorted entities, hit flashes, layered magic effects, floating damage/heal/XP popups, RPG HUD, Character Creator with live rotate/walk preview, Class Selection (`Warrior`, `Rogue`, `Sorcerer`), and live-dyeable Inventory/Equipment screen.
+  - Classpath-safe `AssetManager` and `AudioManager` supporting all bundled `.wav` music & SFX tracks.
 
-If you need assistance or have questions, please contact me in discord: Tofame. 
-Our issue tracker is dedicated to bug reports and feature requests. Please refrain from using it as a support forum.
-For premium support and to contribute financially to the project, consider [becoming a supporter](#link-to-your-supporter-options). // Not configured yet :P
+## Build & Run
+Requires **JDK 21+** and **Maven 3.9+**.
 
-### Issues
+```bash
+# Run unit tests
+mvn test
 
-Report issues and contribute to the development on our [GitHub Issue Tracker](https://github.com/Tofame/JavaR/issues). 
-Be mindful that notifications are sent to all watchers, so keep comments meaningful. 
-If you want to expedite a fix, either submit a pull request or consider placing a bounty on the issue.
+# Run directly via Maven
+mvn exec:java
 
-### Credits
+# Build runnable fat JAR
+mvn clean package
+java -jar target/JavaR-2.0.0-SNAPSHOT.jar
+```
 
-Huge thanks to https://twitter.com/lovelytoaster (Cheshire on itch.io) for his amazing icon pack that welcomes a lot of equipment/items into the JavaR
+## Controls
+| Context | Controls |
+| --- | --- |
+| **Movement** | `W A S D` or Arrow Keys |
+| **Attack / Class Skill** | `Space` or `R` (Attack), `Q` (Class Skill) |
+| **Interact / Loot / Talk** | `E` or `Enter` |
+| **Quick Consumables** | `H` (Health Potion), `F` (Mana Crystal) |
+| **Equipment & Inventory** | `I` (Toggle), `Enter` (Equip/Use), `C` (Dye Equipped Item) |
+| **Character Creator** | `W/S` Row, `A/D` Step ±1, `Shift+A/D` Step Row, `Q/E` Rotate, `Space` Walk, `R` Randomize, `X` Reset Color |
+| **System** | `P` / `Esc` Pause, `M` Mute Audio, `T` / `F3` Debug Telemetry (`C` toggles Colliders) |
 
-### Bin folder empty, missing .class files
-In case the bin file is empty, so you can't run the project due to missing .class files you gotta open **cmd** 
-then cd to the src folder and use the following comand: </br>
-```for /r %x in (*.java) do javac -d . "%x"``` </br>
-It will generate .class file for each .java file. Then you need to move them to the correct folders in bin.
-
-### Images
-As of 16.01.2024 (character creator & paperdolls (e.g. sword in hand) so appearance can be VERY customized)
-![image](https://github.com/Tofame/JavaR/assets/80583148/1abafd86-ba03-4a85-8956-e7c84ef9cf84)
+## Credits
+- Inspired by RyiSnow's 2D RPG tutorial series and classic Tibia outfit masking.
+- Icon pack credits: Cheshire (`lovelytoaster` on itch.io).

@@ -17,7 +17,7 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.compiler.release>21</maven.compiler.release>
         <junit.version>5.11.4</junit.version>
-        <main.class>main.Main</main.class>
+        <main.class>com.javar.Main</main.class>
     </properties>
 
     <dependencies>
