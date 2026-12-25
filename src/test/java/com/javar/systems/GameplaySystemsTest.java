@@ -94,4 +94,26 @@ class GameplaySystemsTest {
         assertTrue(world.isAlive(playerId));
         assertTrue(world.entityCount() > 8);
     }
+
+    @Test
+    void cameraShakeDecaysToZeroWithoutThrowing() {
+        World world = new World();
+        SessionState session = new SessionState();
+        Camera camera = new Camera();
+        world.putResource(SessionState.class, session);
+        world.putResource(Camera.class, camera);
+        world.putResource(TileMap.class, TileMap.load("maps/worldV3.txt"));
+        world.registerSystem(UpdatePhase.CAMERA, new CameraSystem());
+
+        camera.addShake(0.14, 4.0);
+        // Step past full shake duration — must decay cleanly without IllegalArgumentException
+        assertDoesNotThrow(() -> {
+            for (int i = 0; i < 20; i++) {
+                world.update(1.0 / 60.0);
+            }
+        });
+        assertEquals(0.0, camera.shakeTime);
+        assertEquals(0.0, camera.shakeOffsetX);
+        assertEquals(0.0, camera.shakeOffsetY);
+    }
 }

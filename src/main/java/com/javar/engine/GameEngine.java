@@ -8,6 +8,7 @@ import com.javar.components.CharacterClass;
 import com.javar.components.Equipment;
 import com.javar.components.Inventory;
 import com.javar.components.Stats;
+import com.javar.components.Transform;
 import com.javar.ecs.UpdatePhase;
 import com.javar.ecs.World;
 import com.javar.items.EquipmentSlot;
@@ -15,6 +16,7 @@ import com.javar.items.ItemInstance;
 import com.javar.render.GameCanvas;
 import com.javar.render.HudRenderer;
 import com.javar.render.ScreenRenderer;
+import com.javar.render.UiLayout;
 import com.javar.render.WorldRenderer;
 import com.javar.systems.AiSystem;
 import com.javar.systems.CameraSystem;
@@ -31,13 +33,15 @@ import com.javar.world.WorldFactory;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.KeyEvent;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.locks.LockSupport;
 
 /**
  * Single-threaded fixed-timestep (60 Hz) ECS game engine coordinating simulation,
- * UI state transitions, audio playback, and triple-buffered rendering.
+ * keyboard + mouse UI interactions, audio playback, and triple-buffered rendering.
  */
 public final class GameEngine implements Runnable {
 
@@ -139,7 +143,6 @@ public final class GameEngine implements Runnable {
                 fpsTimer = now;
             }
 
-            // Cooperative yield to avoid 100% CPU busy-wait
             long elapsedNanos = System.nanoTime() - now;
             long targetNanos = 1_000_000_000L / 120L;
             if (elapsedNanos < targetNanos) {
@@ -149,7 +152,6 @@ public final class GameEngine implements Runnable {
     }
 
     private void stepSimulation(double dt) {
-        // Global toggles
         if (input.consumePressed(KeyEvent.VK_M)) {
             audio.toggleMute();
         }
@@ -175,31 +177,23 @@ public final class GameEngine implements Runnable {
                 if (session.showDebugOverlay && input.consumePressed(KeyEvent.VK_C)) {
                     session.showColliders = !session.showColliders;
                 }
-                clock.advance(dt);
-                world.update(dt);
-            }
-            case PAUSED -> {
-                if (input.consumePressed(KeyEvent.VK_P) || input.consumePressed(KeyEvent.VK_ESCAPE)) {
-                    session.state = GameState.PLAYING;
-                } else if (input.consumePressed(KeyEvent.VK_BACK_SPACE)) {
-                    audio.stopMusic();
-                    session.state = GameState.TITLE;
+                handlePlayingMouseClicks();
+                if (session.state == GameState.PLAYING) {
+                    clock.advance(dt);
+                    world.update(dt);
                 }
             }
+            case PAUSED -> handlePauseInput();
             case DIALOGUE -> {
-                if (input.consumePressed(KeyEvent.VK_ENTER) || input.consumePressed(KeyEvent.VK_E) || input.consumePressed(KeyEvent.VK_ESCAPE)) {
+                if (input.consumePressed(KeyEvent.VK_ENTER)
+                        || input.consumePressed(KeyEvent.VK_E)
+                        || input.consumePressed(KeyEvent.VK_ESCAPE)
+                        || input.consumeLeftClick() != null) {
                     session.state = GameState.PLAYING;
                 }
             }
             case INVENTORY -> handleInventoryInput();
-            case GAME_OVER -> {
-                if (input.consumePressed(KeyEvent.VK_ENTER)) {
-                    startNewGame(CharacterClass.values()[session.classCursor]);
-                } else if (input.consumePressed(KeyEvent.VK_ESCAPE)) {
-                    audio.stopMusic();
-                    session.state = GameState.TITLE;
-                }
-            }
+            case GAME_OVER -> handleGameOverInput();
         }
 
         input.clearJustPressed();
@@ -210,9 +204,10 @@ public final class GameEngine implements Runnable {
         g.fillRect(0, 0, GameConfig.SCREEN_WIDTH, GameConfig.SCREEN_HEIGHT);
 
         switch (session.state) {
-            case TITLE -> screenRenderer.drawTitleScreen(g, assets, session);
-            case CHARACTER_CREATION -> screenRenderer.drawCharacterCreator(g, assets, session, draftAppearance, previewDir, previewAnimRow);
-            case CLASS_SELECTION -> screenRenderer.drawClassSelection(g, assets, session);
+            case TITLE -> screenRenderer.drawTitleScreen(g, assets, session, input);
+            case CHARACTER_CREATION -> screenRenderer.drawCharacterCreator(
+                    g, assets, session, input, draftAppearance, previewDir, previewAnimRow, previewWalking);
+            case CLASS_SELECTION -> screenRenderer.drawClassSelection(g, assets, session, input);
             case PLAYING -> {
                 worldRenderer.render(g, world, assets);
                 hudRenderer.render(g, world, assets, audio, currentFps);
@@ -224,21 +219,99 @@ public final class GameEngine implements Runnable {
             }
             case INVENTORY -> {
                 worldRenderer.render(g, world, assets);
-                screenRenderer.drawInventoryScreen(g, world, assets, session);
+                screenRenderer.drawInventoryScreen(g, world, assets, session, input);
             }
             case PAUSED -> {
                 worldRenderer.render(g, world, assets);
                 hudRenderer.render(g, world, assets, audio, currentFps);
-                screenRenderer.drawPauseOverlay(g, assets);
+                screenRenderer.drawPauseOverlay(g, assets, input);
             }
             case GAME_OVER -> {
                 worldRenderer.render(g, world, assets);
-                screenRenderer.drawGameOverOverlay(g, assets);
+                screenRenderer.drawGameOverOverlay(g, assets, input);
             }
         }
     }
 
+    private void handlePlayingMouseClicks() {
+        Point click = input.consumeLeftClick();
+        if (click == null) {
+            return;
+        }
+        int playerId = session.playerEntityId;
+        if (!world.isAlive(playerId)) {
+            return;
+        }
+
+        // Check clickable bottom HUD hotbar
+        for (int i = 0; i < UiLayout.HOTBAR_SLOTS.length; i++) {
+            if (UiLayout.HOTBAR_SLOTS[i].contains(click)) {
+                switch (i) {
+                    case 0 -> world.events().emit(new GameplayEvents.AttackRequestEvent(playerId));
+                    case 1 -> world.events().emit(new GameplayEvents.SkillRequestEvent(playerId));
+                    case 2 -> useQuickConsumable(playerId, "health_potion");
+                    case 3 -> useQuickConsumable(playerId, "mana_crystal");
+                    case 4 -> session.state = GameState.INVENTORY;
+                    case 5 -> world.events().emit(new GameplayEvents.InteractRequestEvent(playerId));
+                    case 6 -> audio.toggleMute();
+                }
+                return;
+            }
+        }
+
+        // Clicking on the game world attacks toward the clicked direction
+        Transform tr = world.get(playerId, Transform.class);
+        if (tr != null) {
+            double worldClickX = click.x + camera.x;
+            double worldClickY = click.y + camera.y;
+            double dx = worldClickX - (tr.x + GameConfig.TILE_SIZE * 0.5);
+            double dy = worldClickY - (tr.y + GameConfig.TILE_SIZE * 0.5);
+            if (Math.abs(dx) >= Math.abs(dy)) {
+                tr.facing = dx >= 0 ? Direction.RIGHT : Direction.LEFT;
+            } else {
+                tr.facing = dy >= 0 ? Direction.DOWN : Direction.UP;
+            }
+            world.events().emit(new GameplayEvents.AttackRequestEvent(playerId));
+        }
+    }
+
+    private void useQuickConsumable(int playerId, String itemId) {
+        Inventory inv = world.get(playerId, Inventory.class);
+        Stats stats = world.get(playerId, Stats.class);
+        Transform tr = world.get(playerId, Transform.class);
+        if (inv == null || stats == null || tr == null) {
+            return;
+        }
+        ItemInstance item = inv.findById(itemId);
+        if (item == null) {
+            return;
+        }
+        int healed = stats.heal(item.definition().healAmount());
+        int mana = stats.restoreMana(item.definition().manaRestore());
+        if (healed > 0 || mana > 0) {
+            inv.consumeOne(item);
+            if (healed > 0) {
+                EntitySpawners.spawnFloatingText(world, "+" + healed + " HP", new Color(80, 235, 110), tr.x + 20, tr.y);
+            }
+            if (mana > 0) {
+                EntitySpawners.spawnFloatingText(world, "+" + mana + " MP", new Color(90, 165, 255), tr.x + 20, tr.y - 16);
+            }
+            audio.playSfx(SoundId.SFX_POWERUP);
+        }
+    }
+
     private void handleTitleInput() {
+        Point click = input.consumeLeftClick();
+        if (click != null) {
+            for (int i = 0; i < UiLayout.TITLE_BUTTONS.length; i++) {
+                if (UiLayout.TITLE_BUTTONS[i].contains(click)) {
+                    session.titleCursor = i;
+                    activateTitleSelection();
+                    return;
+                }
+            }
+        }
+
         if (input.consumePressed(KeyEvent.VK_W) || input.consumePressed(KeyEvent.VK_UP)) {
             session.titleCursor = Math.floorMod(session.titleCursor - 1, 3);
             audio.playSfx(SoundId.SFX_CURSOR);
@@ -246,14 +319,18 @@ public final class GameEngine implements Runnable {
             session.titleCursor = Math.floorMod(session.titleCursor + 1, 3);
             audio.playSfx(SoundId.SFX_CURSOR);
         } else if (input.consumePressed(KeyEvent.VK_ENTER)) {
-            audio.playSfx(SoundId.SFX_CURSOR);
-            switch (session.titleCursor) {
-                case 0 -> session.state = GameState.CHARACTER_CREATION;
-                case 1 -> startNewGame(CharacterClass.WARRIOR);
-                case 2 -> {
-                    stop();
-                    System.exit(0);
-                }
+            activateTitleSelection();
+        }
+    }
+
+    private void activateTitleSelection() {
+        audio.playSfx(SoundId.SFX_CURSOR);
+        switch (session.titleCursor) {
+            case 0 -> session.state = GameState.CHARACTER_CREATION;
+            case 1 -> startNewGame(CharacterClass.WARRIOR);
+            case 2 -> {
+                stop();
+                System.exit(0);
             }
         }
     }
@@ -267,6 +344,72 @@ public final class GameEngine implements Runnable {
             }
         } else {
             previewAnimRow = 0;
+        }
+
+        Point click = input.consumeLeftClick();
+        if (click != null) {
+            // Check right-side preview & navigation buttons
+            if (UiLayout.CREATOR_BTN_ROT_LEFT.contains(click)) {
+                previewDir = previewDir.rotateCounterClockwise();
+                audio.playSfx(SoundId.SFX_CURSOR);
+                return;
+            }
+            if (UiLayout.CREATOR_BTN_ROT_RIGHT.contains(click)) {
+                previewDir = previewDir.rotateClockwise();
+                audio.playSfx(SoundId.SFX_CURSOR);
+                return;
+            }
+            if (UiLayout.CREATOR_BTN_WALK.contains(click)) {
+                previewWalking = !previewWalking;
+                audio.playSfx(SoundId.SFX_CURSOR);
+                return;
+            }
+            if (UiLayout.CREATOR_BTN_RANDOM.contains(click)) {
+                randomizeAppearance();
+                audio.playSfx(SoundId.SFX_POWERUP);
+                return;
+            }
+            if (UiLayout.CREATOR_BTN_RESET_COLOR.contains(click)) {
+                resetCreatorColorRow();
+                audio.playSfx(SoundId.SFX_CURSOR);
+                return;
+            }
+            if (UiLayout.CREATOR_BTN_CONTINUE.contains(click)) {
+                audio.playSfx(SoundId.SFX_CURSOR);
+                session.state = GameState.CLASS_SELECTION;
+                return;
+            }
+            if (UiLayout.CREATOR_BTN_BACK.contains(click)) {
+                audio.playSfx(SoundId.SFX_CURSOR);
+                session.state = GameState.TITLE;
+                return;
+            }
+
+            // Check style / color channel rows
+            for (int i = 0; i < UiLayout.CREATOR_ROWS.length; i++) {
+                Rectangle row = UiLayout.CREATOR_ROWS[i];
+                if (row.contains(click)) {
+                    session.creatorRow = i;
+                    if (i < 4) {
+                        int dir = click.x < row.x + row.width / 2 ? -1 : 1;
+                        adjustCreatorRow(dir);
+                    }
+                    audio.playSfx(SoundId.SFX_CURSOR);
+                    return;
+                }
+            }
+
+            // Check direct click on any of the 133 Tibia palette swatches
+            for (int idx = 0; idx < UiLayout.CREATOR_PALETTE_CELLS.length; idx++) {
+                if (UiLayout.CREATOR_PALETTE_CELLS[idx].contains(click)) {
+                    if (session.creatorRow < 4 || session.creatorRow > 8) {
+                        session.creatorRow = 5; // default to Hair color if a style row was selected
+                    }
+                    setCreatorColorIndex(idx);
+                    audio.playSfx(SoundId.SFX_CURSOR);
+                    return;
+                }
+            }
         }
 
         if (input.consumePressed(KeyEvent.VK_Q)) {
@@ -286,10 +429,10 @@ public final class GameEngine implements Runnable {
         }
 
         if (input.consumePressed(KeyEvent.VK_W) || input.consumePressed(KeyEvent.VK_UP)) {
-            session.creatorRow = Math.floorMod(session.creatorRow - 1, 11);
+            session.creatorRow = Math.floorMod(session.creatorRow - 1, 9);
             audio.playSfx(SoundId.SFX_CURSOR);
         } else if (input.consumePressed(KeyEvent.VK_S) || input.consumePressed(KeyEvent.VK_DOWN)) {
-            session.creatorRow = Math.floorMod(session.creatorRow + 1, 11);
+            session.creatorRow = Math.floorMod(session.creatorRow + 1, 9);
             audio.playSfx(SoundId.SFX_CURSOR);
         }
 
@@ -307,13 +450,22 @@ public final class GameEngine implements Runnable {
 
         if (input.consumePressed(KeyEvent.VK_ENTER)) {
             audio.playSfx(SoundId.SFX_CURSOR);
-            if (session.creatorRow == 10) {
-                session.state = GameState.TITLE;
-            } else {
-                session.state = GameState.CLASS_SELECTION;
-            }
+            session.state = GameState.CLASS_SELECTION;
         } else if (input.consumePressed(KeyEvent.VK_ESCAPE)) {
             session.state = GameState.TITLE;
+        }
+    }
+
+    private void setCreatorColorIndex(int paletteIdx) {
+        OutfitColors c = draftAppearance.colors;
+        switch (session.creatorRow) {
+            case 4 -> draftAppearance.colors = c.withSkin(paletteIdx);
+            case 5 -> draftAppearance.colors = c.withHead(paletteIdx);
+            case 6 -> draftAppearance.colors = c.withPrimary(paletteIdx);
+            case 7 -> draftAppearance.colors = c.withSecondary(paletteIdx);
+            case 8 -> draftAppearance.colors = c.withDetail(paletteIdx);
+            default -> {
+            }
         }
     }
 
@@ -371,6 +523,23 @@ public final class GameEngine implements Runnable {
 
     private void handleClassSelectionInput() {
         CharacterClass[] classes = CharacterClass.values();
+        Point click = input.consumeLeftClick();
+        if (click != null) {
+            if (UiLayout.CLASS_BTN_BACK.contains(click)) {
+                audio.playSfx(SoundId.SFX_CURSOR);
+                session.state = GameState.CHARACTER_CREATION;
+                return;
+            }
+            for (int i = 0; i < UiLayout.CLASS_CARDS.length; i++) {
+                if (UiLayout.CLASS_CARDS[i].contains(click)) {
+                    session.classCursor = i;
+                    audio.playSfx(SoundId.SFX_FANFARE);
+                    startNewGame(classes[i]);
+                    return;
+                }
+            }
+        }
+
         if (input.consumePressed(KeyEvent.VK_A) || input.consumePressed(KeyEvent.VK_LEFT)) {
             session.classCursor = Math.floorMod(session.classCursor - 1, classes.length);
             audio.playSfx(SoundId.SFX_CURSOR);
@@ -399,6 +568,41 @@ public final class GameEngine implements Runnable {
         Equipment equip = world.require(playerId, Equipment.class);
         Stats stats = world.require(playerId, Stats.class);
 
+        // Mouse clicks inside Inventory & Equipment
+        Point leftClick = input.consumeLeftClick();
+        if (leftClick != null) {
+            if (UiLayout.INV_BTN_CLOSE.contains(leftClick)) {
+                session.state = GameState.PLAYING;
+                return;
+            }
+            for (int i = 0; i < UiLayout.INV_EQUIP_SLOTS.length; i++) {
+                if (UiLayout.INV_EQUIP_SLOTS[i].contains(leftClick)) {
+                    session.inventoryInEquipmentPane = true;
+                    session.equipmentSlotCursor = i;
+                    unequipSlot(playerId, equip, inv, VISIBLE_EQUIP_SLOTS[i]);
+                    return;
+                }
+            }
+            for (int i = 0; i < Math.min(inv.items.size(), UiLayout.INV_BAG_SLOTS.length); i++) {
+                if (UiLayout.INV_BAG_SLOTS[i].contains(leftClick)) {
+                    session.inventoryInEquipmentPane = false;
+                    session.inventoryCursor = i;
+                    useOrEquipBagItem(playerId, inv, equip, stats, i);
+                    return;
+                }
+            }
+        }
+
+        Point rightClick = input.consumeRightClick();
+        if (rightClick != null) {
+            for (int i = 0; i < UiLayout.INV_EQUIP_SLOTS.length; i++) {
+                if (UiLayout.INV_EQUIP_SLOTS[i].contains(rightClick)) {
+                    dyeEquippedSlot(playerId, equip, VISIBLE_EQUIP_SLOTS[i]);
+                    return;
+                }
+            }
+        }
+
         if (input.consumePressed(KeyEvent.VK_A) || input.consumePressed(KeyEvent.VK_LEFT)
                 || input.consumePressed(KeyEvent.VK_D) || input.consumePressed(KeyEvent.VK_RIGHT)) {
             session.inventoryInEquipmentPane = !session.inventoryInEquipmentPane;
@@ -413,21 +617,9 @@ public final class GameEngine implements Runnable {
                 session.equipmentSlotCursor = Math.floorMod(session.equipmentSlotCursor + 1, VISIBLE_EQUIP_SLOTS.length);
                 audio.playSfx(SoundId.SFX_CURSOR);
             } else if (input.consumePressed(KeyEvent.VK_ENTER)) {
-                EquipmentSlot slot = VISIBLE_EQUIP_SLOTS[session.equipmentSlotCursor];
-                ItemInstance removed = equip.unequip(slot);
-                if (removed != null) {
-                    inv.addItem(removed);
-                    EntitySpawners.syncEquipment(world, playerId);
-                    audio.playSfx(SoundId.SFX_CURSOR);
-                }
+                unequipSlot(playerId, equip, inv, VISIBLE_EQUIP_SLOTS[session.equipmentSlotCursor]);
             } else if (input.consumePressed(KeyEvent.VK_C)) {
-                EquipmentSlot slot = VISIBLE_EQUIP_SLOTS[session.equipmentSlotCursor];
-                ItemInstance worn = equip.get(slot);
-                if (worn != null) {
-                    worn.setDyeColorIndex(stepColor(worn.dyeColorIndex(), 7));
-                    EntitySpawners.syncEquipment(world, playerId);
-                    audio.playSfx(SoundId.SFX_POWERUP);
-                }
+                dyeEquippedSlot(playerId, equip, VISIBLE_EQUIP_SLOTS[session.equipmentSlotCursor]);
             }
         } else {
             int max = Math.max(1, inv.items.size());
@@ -439,22 +631,89 @@ public final class GameEngine implements Runnable {
                 session.inventoryCursor = Math.floorMod(session.inventoryCursor + 1, max);
                 audio.playSfx(SoundId.SFX_CURSOR);
             } else if (input.consumePressed(KeyEvent.VK_ENTER) && !inv.items.isEmpty()) {
-                ItemInstance chosen = inv.items.get(session.inventoryCursor);
-                if (chosen.definition().isEquippable()) {
-                    inv.removeAt(session.inventoryCursor);
-                    ItemInstance previous = equip.equip(chosen);
-                    if (previous != null) {
-                        inv.addItem(previous);
-                    }
-                    EntitySpawners.syncEquipment(world, playerId);
-                    audio.playSfx(SoundId.SFX_UNLOCK);
-                } else if (chosen.definition().isConsumable()) {
-                    stats.heal(chosen.definition().healAmount());
-                    stats.restoreMana(chosen.definition().manaRestore());
-                    inv.consumeOne(chosen);
-                    audio.playSfx(SoundId.SFX_POWERUP);
-                }
+                useOrEquipBagItem(playerId, inv, equip, stats, session.inventoryCursor);
             }
+        }
+    }
+
+    private void unequipSlot(int playerId, Equipment equip, Inventory inv, EquipmentSlot slot) {
+        ItemInstance removed = equip.unequip(slot);
+        if (removed != null) {
+            inv.addItem(removed);
+            EntitySpawners.syncEquipment(world, playerId);
+            audio.playSfx(SoundId.SFX_CURSOR);
+        }
+    }
+
+    private void dyeEquippedSlot(int playerId, Equipment equip, EquipmentSlot slot) {
+        ItemInstance worn = equip.get(slot);
+        if (worn != null) {
+            worn.setDyeColorIndex(stepColor(worn.dyeColorIndex(), 7));
+            EntitySpawners.syncEquipment(world, playerId);
+            audio.playSfx(SoundId.SFX_POWERUP);
+        }
+    }
+
+    private void useOrEquipBagItem(int playerId, Inventory inv, Equipment equip, Stats stats, int index) {
+        if (index < 0 || index >= inv.items.size()) {
+            return;
+        }
+        ItemInstance chosen = inv.items.get(index);
+        if (chosen.definition().isEquippable()) {
+            inv.removeAt(index);
+            ItemInstance previous = equip.equip(chosen);
+            if (previous != null) {
+                inv.addItem(previous);
+            }
+            EntitySpawners.syncEquipment(world, playerId);
+            audio.playSfx(SoundId.SFX_UNLOCK);
+        } else if (chosen.definition().isConsumable()) {
+            stats.heal(chosen.definition().healAmount());
+            stats.restoreMana(chosen.definition().manaRestore());
+            inv.consumeOne(chosen);
+            audio.playSfx(SoundId.SFX_POWERUP);
+        }
+    }
+
+    private void handlePauseInput() {
+        Point click = input.consumeLeftClick();
+        if (click != null) {
+            if (UiLayout.PAUSE_BTN_RESUME.contains(click)) {
+                session.state = GameState.PLAYING;
+                return;
+            }
+            if (UiLayout.PAUSE_BTN_TITLE.contains(click)) {
+                audio.stopMusic();
+                session.state = GameState.TITLE;
+                return;
+            }
+        }
+        if (input.consumePressed(KeyEvent.VK_P) || input.consumePressed(KeyEvent.VK_ESCAPE)) {
+            session.state = GameState.PLAYING;
+        } else if (input.consumePressed(KeyEvent.VK_BACK_SPACE)) {
+            audio.stopMusic();
+            session.state = GameState.TITLE;
+        }
+    }
+
+    private void handleGameOverInput() {
+        Point click = input.consumeLeftClick();
+        if (click != null) {
+            if (UiLayout.GAMEOVER_BTN_RESPAWN.contains(click)) {
+                startNewGame(CharacterClass.values()[session.classCursor]);
+                return;
+            }
+            if (UiLayout.GAMEOVER_BTN_TITLE.contains(click)) {
+                audio.stopMusic();
+                session.state = GameState.TITLE;
+                return;
+            }
+        }
+        if (input.consumePressed(KeyEvent.VK_ENTER)) {
+            startNewGame(CharacterClass.values()[session.classCursor]);
+        } else if (input.consumePressed(KeyEvent.VK_ESCAPE)) {
+            audio.stopMusic();
+            session.state = GameState.TITLE;
         }
     }
 

@@ -18,6 +18,7 @@ import com.javar.engine.AssetManager;
 import com.javar.engine.AudioManager;
 import com.javar.engine.GameClock;
 import com.javar.engine.GameConfig;
+import com.javar.engine.InputState;
 import com.javar.engine.SessionState;
 import com.javar.items.ItemInstance;
 import com.javar.systems.EntitySpawners;
@@ -25,11 +26,12 @@ import com.javar.systems.EntitySpawners;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 
 /**
  * Renders the in-game RPG HUD: player portrait frame, HP/MP/XP bars, active conditions,
- * bottom action hotbar, and optional performance/debug telemetry.
+ * clickable bottom action hotbar with mouse hover highlights, and optional debug telemetry.
  */
 public final class HudRenderer {
 
@@ -38,6 +40,7 @@ public final class HudRenderer {
 
     public void render(Graphics2D g, World world, AssetManager assets, AudioManager audio, int currentFps) {
         SessionState session = world.requireResource(SessionState.class);
+        InputState input = world.requireResource(InputState.class);
         int playerId = session.playerEntityId;
         if (!world.isAlive(playerId)) {
             return;
@@ -54,7 +57,7 @@ public final class HudRenderer {
 
         drawPlayerFrame(g, assets, identity, playerTag, stats, inv, app, equip);
         drawActiveConditions(g, conds);
-        drawActionHotbar(g, playerTag, combat, inv, audio);
+        drawActionHotbar(g, playerTag, combat, inv, audio, input.mouseX(), input.mouseY());
 
         if (session.showDebugOverlay) {
             drawDebugOverlay(g, world, assets, currentFps);
@@ -77,7 +80,6 @@ public final class HudRenderer {
         int h = 104;
         UiStyle.drawPanel(g, x, y, w, h, UiStyle.BORDER_GOLD);
 
-        // Live paperdoll portrait
         g.setColor(UiStyle.PANEL_BG_LIGHT);
         g.fillRoundRect(x + 10, y + 12, 76, 80, 10, 10);
         g.setColor(UiStyle.BORDER_MUTED);
@@ -130,12 +132,16 @@ public final class HudRenderer {
         }
     }
 
-    private void drawActionHotbar(Graphics2D g, PlayerTag playerTag, CombatState combat, Inventory inv, AudioManager audio) {
-        int barW = 700;
-        int barH = 54;
-        int x = (GameConfig.SCREEN_WIDTH - barW) / 2;
-        int y = GameConfig.SCREEN_HEIGHT - barH - 14;
-        UiStyle.drawPanel(g, x, y, barW, barH, UiStyle.BORDER_GOLD);
+    private void drawActionHotbar(
+            Graphics2D g,
+            PlayerTag playerTag,
+            CombatState combat,
+            Inventory inv,
+            AudioManager audio,
+            int mx,
+            int my
+    ) {
+        UiStyle.drawPanel(g, UiLayout.HOTBAR_X, UiLayout.HOTBAR_Y, UiLayout.HOTBAR_W, UiLayout.HOTBAR_H, UiStyle.BORDER_GOLD);
 
         CharacterClass cls = playerTag != null ? playerTag.characterClass : CharacterClass.WARRIOR;
         int potions = countItem(inv, "health_potion");
@@ -155,17 +161,21 @@ public final class HudRenderer {
                 {"[M]", audio.isMuted() ? "Muted" : "Audio On"}
         };
 
-        int slotW = barW / slots.length;
         for (int i = 0; i < slots.length; i++) {
-            int sx = x + i * slotW;
+            Rectangle rect = UiLayout.HOTBAR_SLOTS[i];
+            boolean hovered = rect.contains(mx, my);
+            if (hovered) {
+                g.setColor(new Color(245, 205, 95, 55));
+                g.fillRoundRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 10, 10);
+            }
             if (i > 0) {
                 g.setColor(UiStyle.BORDER_MUTED);
-                g.drawLine(sx, y + 8, sx, y + barH - 8);
+                g.drawLine(rect.x, rect.y + 8, rect.x, rect.y + rect.height - 8);
             }
             g.setFont(TINY_FONT);
-            UiStyle.drawShadowText(g, slots[i][0], sx + 10, y + 20, UiStyle.ACCENT_GOLD);
+            UiStyle.drawShadowText(g, slots[i][0], rect.x + 10, rect.y + 21, UiStyle.ACCENT_GOLD);
             g.setFont(LABEL_FONT);
-            UiStyle.drawShadowText(g, slots[i][1], sx + 10, y + 40, UiStyle.TEXT_PRIMARY);
+            UiStyle.drawShadowText(g, slots[i][1], rect.x + 10, rect.y + 42, hovered ? UiStyle.ACCENT_GOLD : UiStyle.TEXT_PRIMARY);
         }
     }
 

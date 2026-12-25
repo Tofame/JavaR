@@ -13,6 +13,7 @@ import com.javar.components.Stats;
 import com.javar.ecs.World;
 import com.javar.engine.AssetManager;
 import com.javar.engine.GameConfig;
+import com.javar.engine.InputState;
 import com.javar.engine.SessionState;
 import com.javar.items.EquipmentSlot;
 import com.javar.items.ItemInstance;
@@ -22,19 +23,19 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 
 /**
- * Renders all full-screen and modal UI views: Title, Tibia-style Character Creator,
- * Class Selection, Inventory & Paperdoll Equipment, Dialogue, Pause, and Game Over.
+ * Renders all full-screen and modal UI views with full mouse hover highlights and clickable controls.
  */
 public final class ScreenRenderer {
 
-    private static final Font SUB_FONT = new Font("SansSerif", Font.BOLD, 18);
+    private static final Font SUB_FONT = new Font("SansSerif", Font.BOLD, 17);
     private static final Font BODY_FONT = new Font("SansSerif", Font.PLAIN, 15);
     private static final Font SMALL_FONT = new Font("SansSerif", Font.BOLD, 13);
 
-    public void drawTitleScreen(Graphics2D g, AssetManager assets, SessionState session) {
+    public void drawTitleScreen(Graphics2D g, AssetManager assets, SessionState session, InputState input) {
         BufferedImage bg = assets.getRawImage("title/titleScreen.png");
         if (bg != null) {
             g.drawImage(bg, 0, 0, GameConfig.SCREEN_WIDTH, GameConfig.SCREEN_HEIGHT, null);
@@ -43,7 +44,6 @@ public final class ScreenRenderer {
             g.fillRect(0, 0, GameConfig.SCREEN_WIDTH, GameConfig.SCREEN_HEIGHT);
         }
 
-        // Subtle dark gradient scrim for readability
         g.setColor(new Color(8, 10, 18, 155));
         g.fillRect(0, 0, GameConfig.SCREEN_WIDTH, GameConfig.SCREEN_HEIGHT);
 
@@ -52,40 +52,43 @@ public final class ScreenRenderer {
         UiStyle.drawCenteredShadowText(g, "ECS RPG Engine  •  Tibia-Style Masked Paperdoll System", cx, 260, SUB_FONT, UiStyle.TEXT_PRIMARY);
 
         String[] options = {"NEW ADVENTURE (Character Creator)", "QUICK START (Default Hero)", "EXIT GAME"};
-        int panelW = 460;
-        int panelH = 220;
-        UiStyle.drawPanel(g, cx - panelW / 2, 340, panelW, panelH, UiStyle.BORDER_GOLD);
+        UiStyle.drawPanel(g, cx - 230, 340, 460, 224, UiStyle.BORDER_GOLD);
 
+        int mx = input.mouseX();
+        int my = input.mouseY();
         for (int i = 0; i < options.length; i++) {
-            boolean selected = session.titleCursor == i;
-            String label = (selected ? "▶  " : "    ") + options[i];
-            Color col = selected ? UiStyle.ACCENT_GOLD : UiStyle.TEXT_PRIMARY;
-            UiStyle.drawCenteredShadowText(g, label, cx, 405 + i * 56, assets.uiBoldFont(), col);
+            Rectangle btn = UiLayout.TITLE_BUTTONS[i];
+            boolean active = session.titleCursor == i || btn.contains(mx, my);
+            drawButton(g, btn, options[i], active, SUB_FONT);
         }
 
-        UiStyle.drawCenteredShadowText(g, "Use [W/S] or [↑/↓] to navigate, [Enter] to select", cx, GameConfig.SCREEN_HEIGHT - 44, BODY_FONT, UiStyle.TEXT_MUTED);
+        UiStyle.drawCenteredShadowText(g, "Click any option with Mouse or use [W/S] + [Enter]", cx, GameConfig.SCREEN_HEIGHT - 44, BODY_FONT, UiStyle.TEXT_MUTED);
     }
 
     public void drawCharacterCreator(
             Graphics2D g,
             AssetManager assets,
             SessionState session,
+            InputState input,
             Appearance draftAppearance,
             Direction previewDir,
-            int previewWalkRow
+            int previewWalkRow,
+            boolean previewWalking
     ) {
         g.setColor(new Color(12, 15, 24));
         g.fillRect(0, 0, GameConfig.SCREEN_WIDTH, GameConfig.SCREEN_HEIGHT);
 
         int cx = GameConfig.SCREEN_WIDTH / 2;
-        UiStyle.drawCenteredShadowText(g, "CHARACTER CREATOR", cx, 62, assets.titleFont().deriveFont(Font.BOLD, 42f), UiStyle.ACCENT_GOLD);
-        UiStyle.drawCenteredShadowText(g, "Customize Body Parts & Tibia 133-Color Outfit Mask Channels", cx, 94, BODY_FONT, UiStyle.TEXT_MUTED);
+        int mx = input.mouseX();
+        int my = input.mouseY();
+        UiStyle.drawCenteredShadowText(g, "CHARACTER CREATOR", cx, 58, assets.titleFont().deriveFont(Font.BOLD, 42f), UiStyle.ACCENT_GOLD);
+        UiStyle.drawCenteredShadowText(g, "Click rows to cycle parts • Click any of the 133 Tibia swatches to paint the selected channel", cx, 90, BODY_FONT, UiStyle.TEXT_MUTED);
 
-        // Left panel: Parts + Tibia color channels
+        // Left panel
         int lx = 48;
-        int ly = 118;
+        int ly = 114;
         int lw = 680;
-        int lh = 690;
+        int lh = 706;
         UiStyle.drawPanel(g, lx, ly, lw, lh, UiStyle.BORDER_GOLD);
 
         OutfitColors colors = draftAppearance.colors;
@@ -98,26 +101,28 @@ public final class ScreenRenderer {
                 "Hair Color (Yellow Mask): " + colorLabel(colors.headIndex()),
                 "Primary Color (Red Mask): " + colorLabel(colors.primaryIndex()),
                 "Secondary Color (Green Mask): " + colorLabel(colors.secondaryIndex()),
-                "Detail Accent (Blue Mask): " + colorLabel(colors.detailIndex()),
-                "▶  CONTINUE TO CLASS SELECTION",
-                "←  BACK TO TITLE"
+                "Detail Accent (Blue Mask): " + colorLabel(colors.detailIndex())
         };
 
-        int rowY = ly + 42;
         for (int i = 0; i < rows.length; i++) {
+            Rectangle rect = UiLayout.CREATOR_ROWS[i];
             boolean selected = session.creatorRow == i;
-            if (selected) {
-                g.setColor(new Color(245, 205, 95, 38));
-                g.fillRoundRect(lx + 16, rowY - 22, lw - 32, 32, 8, 8);
+            boolean hovered = rect.contains(mx, my);
+            if (selected || hovered) {
+                g.setColor(selected ? new Color(245, 205, 95, 48) : new Color(255, 255, 255, 18));
+                g.fillRoundRect(rect.x, rect.y, rect.width, rect.height, 8, 8);
             }
+            if (selected) {
+                g.setColor(UiStyle.ACCENT_GOLD);
+                g.drawRoundRect(rect.x, rect.y, rect.width, rect.height, 8, 8);
+            }
+
             g.setFont(SUB_FONT);
             Color textCol = selected ? UiStyle.ACCENT_GOLD : UiStyle.TEXT_PRIMARY;
-            String prefix = (i < 9 && selected) ? "◀  " : (selected ? "▶  " : "    ");
-            String suffix = (i < 9 && selected) ? "  ▶" : "";
-            UiStyle.drawShadowText(g, prefix + rows[i] + suffix, lx + 28, rowY, textCol);
+            String label = (i < 4 ? "◀   " : (selected ? "●   " : "    ")) + rows[i] + (i < 4 ? "   ▶" : "");
+            UiStyle.drawShadowText(g, label, rect.x + 14, rect.y + 22, textCol);
 
-            // Show color swatch next to color rows (4..8)
-            if (i >= 4 && i <= 8) {
+            if (i >= 4) {
                 int idx = switch (i) {
                     case 4 -> colors.skinIndex();
                     case 5 -> colors.headIndex();
@@ -126,26 +131,18 @@ public final class ScreenRenderer {
                     default -> colors.detailIndex();
                 };
                 Color swatch = TibiaColorPalette.get(idx);
-                int swX = lx + lw - 74;
-                int swY = rowY - 17;
-                if (swatch != null) {
-                    g.setColor(swatch);
-                    g.fillRoundRect(swX, swY, 42, 22, 6, 6);
-                } else {
-                    g.setColor(UiStyle.PANEL_BG_LIGHT);
-                    g.fillRoundRect(swX, swY, 42, 22, 6, 6);
-                }
+                int swX = rect.x + rect.width - 58;
+                int swY = rect.y + 5;
+                g.setColor(swatch != null ? swatch : UiStyle.PANEL_BG_LIGHT);
+                g.fillRoundRect(swX, swY, 44, 22, 6, 6);
                 g.setColor(Color.WHITE);
-                g.drawRoundRect(swX, swY, 42, 22, 6, 6);
+                g.drawRoundRect(swX, swY, 44, 22, 6, 6);
             }
-            rowY += 38;
         }
 
-        // Tibia 133-color palette grid at bottom of left panel
-        int palX = lx + 28;
-        int palY = ly + 474;
+        // Tibia 133-color clickable palette grid
         g.setFont(SMALL_FONT);
-        UiStyle.drawShadowText(g, "Tibia 133-Color Palette  ([A/D] step ±1, [Shift+A/D] step ±19 row, [X] reset original)", palX, palY - 10, UiStyle.TEXT_MUTED);
+        UiStyle.drawShadowText(g, "Tibia 133-Color Palette — Click any swatch to paint active channel:", 76, 496, UiStyle.ACCENT_GOLD);
 
         int activePaletteIdx = switch (session.creatorRow) {
             case 4 -> colors.skinIndex();
@@ -156,94 +153,87 @@ public final class ScreenRenderer {
             default -> -2;
         };
 
-        int cellW = 32;
-        int cellH = 26;
-        for (int r = 0; r < TibiaColorPalette.ROWS; r++) {
-            for (int c = 0; c < TibiaColorPalette.COLS; c++) {
-                int idx = r * TibiaColorPalette.COLS + c;
-                int cxCell = palX + c * cellW;
-                int cyCell = palY + r * cellH;
-                g.setColor(TibiaColorPalette.get(idx));
-                g.fillRect(cxCell, cyCell, cellW - 2, cellH - 2);
-                if (idx == activePaletteIdx) {
-                    g.setColor(Color.WHITE);
-                    g.setStroke(new BasicStroke(2.5f));
-                    g.drawRect(cxCell - 1, cyCell - 1, cellW, cellH);
-                    g.setStroke(new BasicStroke(1f));
-                }
+        for (int idx = 0; idx < TibiaColorPalette.SIZE; idx++) {
+            Rectangle cell = UiLayout.CREATOR_PALETTE_CELLS[idx];
+            g.setColor(TibiaColorPalette.get(idx));
+            g.fillRect(cell.x, cell.y, cell.width, cell.height);
+            if (idx == activePaletteIdx || cell.contains(mx, my)) {
+                g.setColor(Color.WHITE);
+                g.setStroke(new BasicStroke(2.2f));
+                g.drawRect(cell.x - 1, cell.y - 1, cell.width + 2, cell.height + 2);
+                g.setStroke(new BasicStroke(1f));
             }
         }
 
-        // Right panel: Large live animated paperdoll preview
+        // Right panel: Large live animated paperdoll preview + clickable buttons
         int rx = 752;
-        int ry = 118;
+        int ry = 114;
         int rw = 480;
-        int rh = 690;
+        int rh = 706;
         UiStyle.drawPanel(g, rx, ry, rw, rh, UiStyle.BORDER_GOLD);
 
         int previewCenterX = rx + rw / 2;
         UiStyle.drawCenteredShadowText(g, "LIVE PAPERDOLL PREVIEW", previewCenterX, ry + 42, SUB_FONT, UiStyle.ACCENT_GOLD);
 
-        // Pedestal
         g.setColor(new Color(40, 48, 70, 180));
-        g.fillOval(previewCenterX - 110, ry + 365, 220, 48);
+        g.fillOval(previewCenterX - 110, ry + 355, 220, 48);
 
         PaperdollSpec previewSpec = EntitySpawners.buildPaperdollSpec(draftAppearance, null, assets, 7);
         BufferedImage sheet = assets.paperdollCompositor().compose(previewSpec);
         BufferedImage frame = PaperdollCompositor.extractFrame(sheet, previewDir, previewWalkRow);
-        g.drawImage(frame, previewCenterX - frame.getWidth() / 2, ry + 155, null);
+        g.drawImage(frame, previewCenterX - frame.getWidth() / 2, ry + 145, null);
 
-        UiStyle.drawCenteredShadowText(g, "Facing: " + previewDir.name(), previewCenterX, ry + 455, SUB_FONT, UiStyle.TEXT_PRIMARY);
-        UiStyle.drawCenteredShadowText(g, "[Q / E] Rotate Preview", previewCenterX, ry + 510, BODY_FONT, UiStyle.TEXT_MUTED);
-        UiStyle.drawCenteredShadowText(g, "[Space] Toggle Walk Animation", previewCenterX, ry + 538, BODY_FONT, UiStyle.TEXT_MUTED);
-        UiStyle.drawCenteredShadowText(g, "[R] Randomize Style & Colors", previewCenterX, ry + 566, BODY_FONT, UiStyle.ACCENT_GOLD);
-        UiStyle.drawCenteredShadowText(g, "[Enter] Confirm Selection", previewCenterX, ry + 610, SUB_FONT, UiStyle.HP_GREEN);
+        UiStyle.drawCenteredShadowText(g, "Facing: " + previewDir.name(), previewCenterX, ry + 426, SUB_FONT, UiStyle.TEXT_PRIMARY);
+
+        drawButton(g, UiLayout.CREATOR_BTN_ROT_LEFT, "◀ Rotate", UiLayout.CREATOR_BTN_ROT_LEFT.contains(mx, my), SMALL_FONT);
+        drawButton(g, UiLayout.CREATOR_BTN_WALK, previewWalking ? "Walk: ON" : "Walk: OFF", UiLayout.CREATOR_BTN_WALK.contains(mx, my), SMALL_FONT);
+        drawButton(g, UiLayout.CREATOR_BTN_ROT_RIGHT, "Rotate ▶", UiLayout.CREATOR_BTN_ROT_RIGHT.contains(mx, my), SMALL_FONT);
+        drawButton(g, UiLayout.CREATOR_BTN_RANDOM, "Randomize [R]", UiLayout.CREATOR_BTN_RANDOM.contains(mx, my), SMALL_FONT);
+        drawButton(g, UiLayout.CREATOR_BTN_RESET_COLOR, "Reset Color [X]", UiLayout.CREATOR_BTN_RESET_COLOR.contains(mx, my), SMALL_FONT);
+        drawButton(g, UiLayout.CREATOR_BTN_CONTINUE, "Continue ▶", UiLayout.CREATOR_BTN_CONTINUE.contains(mx, my), SUB_FONT);
+        drawButton(g, UiLayout.CREATOR_BTN_BACK, "← Back", UiLayout.CREATOR_BTN_BACK.contains(mx, my), SUB_FONT);
     }
 
-    public void drawClassSelection(Graphics2D g, AssetManager assets, SessionState session) {
+    public void drawClassSelection(Graphics2D g, AssetManager assets, SessionState session, InputState input) {
         g.setColor(new Color(12, 15, 24));
         g.fillRect(0, 0, GameConfig.SCREEN_WIDTH, GameConfig.SCREEN_HEIGHT);
 
         int cx = GameConfig.SCREEN_WIDTH / 2;
+        int mx = input.mouseX();
+        int my = input.mouseY();
         UiStyle.drawCenteredShadowText(g, "CHOOSE YOUR CLASS", cx, 92, assets.titleFont().deriveFont(Font.BOLD, 46f), UiStyle.ACCENT_GOLD);
-        UiStyle.drawCenteredShadowText(g, "Each class starts with unique stats, active skill, and visible paperdoll equipment", cx, 132, BODY_FONT, UiStyle.TEXT_MUTED);
+        UiStyle.drawCenteredShadowText(g, "Click a class card to begin your adventure with class stats, skills, and starting gear", cx, 132, BODY_FONT, UiStyle.TEXT_MUTED);
 
         CharacterClass[] classes = CharacterClass.values();
-        int cardW = 350;
-        int cardH = 440;
-        int gap = 36;
-        int startX = (GameConfig.SCREEN_WIDTH - (cardW * 3 + gap * 2)) / 2;
-        int cardY = 185;
-
         for (int i = 0; i < classes.length; i++) {
             CharacterClass cls = classes[i];
-            boolean selected = session.classCursor == i;
-            int x = startX + i * (cardW + gap);
-            UiStyle.drawPanel(g, x, cardY, cardW, cardH, selected ? UiStyle.ACCENT_GOLD : UiStyle.BORDER_MUTED);
+            Rectangle card = UiLayout.CLASS_CARDS[i];
+            boolean selected = session.classCursor == i || card.contains(mx, my);
+            UiStyle.drawPanel(g, card.x, card.y, card.width, card.height, selected ? UiStyle.ACCENT_GOLD : UiStyle.BORDER_MUTED);
 
-            int cardCx = x + cardW / 2;
-            UiStyle.drawCenteredShadowText(g, cls.displayName.toUpperCase(), cardCx, cardY + 52, assets.uiBoldFont(), selected ? UiStyle.ACCENT_GOLD : UiStyle.TEXT_PRIMARY);
+            int cardCx = card.x + card.width / 2;
+            UiStyle.drawCenteredShadowText(g, cls.displayName.toUpperCase(), cardCx, card.y + 52, assets.uiBoldFont(), selected ? UiStyle.ACCENT_GOLD : UiStyle.TEXT_PRIMARY);
 
             g.setFont(BODY_FONT);
-            int sy = cardY + 110;
-            UiStyle.drawShadowText(g, "Base HP:      " + cls.baseHp, x + 36, sy, UiStyle.HP_GREEN);
-            UiStyle.drawShadowText(g, "Base Mana:    " + cls.baseMana, x + 36, sy + 32, UiStyle.MP_BLUE);
-            UiStyle.drawShadowText(g, "Attack:       " + cls.baseAttack, x + 36, sy + 64, UiStyle.TEXT_PRIMARY);
-            UiStyle.drawShadowText(g, "Defense:      " + cls.baseDefense, x + 36, sy + 96, UiStyle.TEXT_PRIMARY);
-            UiStyle.drawShadowText(g, "Move Speed:   " + (int) cls.baseSpeed, x + 36, sy + 128, UiStyle.TEXT_PRIMARY);
+            int sy = card.y + 110;
+            UiStyle.drawShadowText(g, "Base HP:      " + cls.baseHp, card.x + 36, sy, UiStyle.HP_GREEN);
+            UiStyle.drawShadowText(g, "Base Mana:    " + cls.baseMana, card.x + 36, sy + 32, UiStyle.MP_BLUE);
+            UiStyle.drawShadowText(g, "Attack:       " + cls.baseAttack, card.x + 36, sy + 64, UiStyle.TEXT_PRIMARY);
+            UiStyle.drawShadowText(g, "Defense:      " + cls.baseDefense, card.x + 36, sy + 96, UiStyle.TEXT_PRIMARY);
+            UiStyle.drawShadowText(g, "Move Speed:   " + (int) cls.baseSpeed, card.x + 36, sy + 128, UiStyle.TEXT_PRIMARY);
 
-            UiStyle.drawShadowText(g, "Signature Skill [Q]:", x + 36, sy + 184, UiStyle.ACCENT_GOLD);
-            UiStyle.drawShadowText(g, cls.skillName + " (" + cls.skillManaCost + " MP)", x + 36, sy + 210, UiStyle.TEXT_PRIMARY);
+            UiStyle.drawShadowText(g, "Signature Skill [Q]:", card.x + 36, sy + 184, UiStyle.ACCENT_GOLD);
+            UiStyle.drawShadowText(g, cls.skillName + " (" + cls.skillManaCost + " MP)", card.x + 36, sy + 210, UiStyle.TEXT_PRIMARY);
 
             if (selected) {
-                UiStyle.drawCenteredShadowText(g, "▶  PRESS [ENTER] TO BEGIN", cardCx, cardY + cardH - 36, SMALL_FONT, UiStyle.ACCENT_GOLD);
+                UiStyle.drawCenteredShadowText(g, "▶  CLICK OR PRESS [ENTER]", cardCx, card.y + card.height - 36, SMALL_FONT, UiStyle.ACCENT_GOLD);
             }
         }
 
-        UiStyle.drawCenteredShadowText(g, "[A / D] Switch Class   •   [Enter] Start Adventure   •   [Esc] Back to Creator", cx, GameConfig.SCREEN_HEIGHT - 56, BODY_FONT, UiStyle.TEXT_MUTED);
+        drawButton(g, UiLayout.CLASS_BTN_BACK, "← Back to Creator", UiLayout.CLASS_BTN_BACK.contains(mx, my), SUB_FONT);
     }
 
-    public void drawInventoryScreen(Graphics2D g, World world, AssetManager assets, SessionState session) {
+    public void drawInventoryScreen(Graphics2D g, World world, AssetManager assets, SessionState session, InputState input) {
         g.setColor(new Color(0, 0, 0, 165));
         g.fillRect(0, 0, GameConfig.SCREEN_WIDTH, GameConfig.SCREEN_HEIGHT);
 
@@ -256,24 +246,22 @@ public final class ScreenRenderer {
         Inventory inv = world.require(playerId, Inventory.class);
         Appearance app = world.require(playerId, Appearance.class);
 
-        int px = 110;
-        int py = 80;
-        int pw = GameConfig.SCREEN_WIDTH - 220;
-        int ph = GameConfig.SCREEN_HEIGHT - 160;
-        UiStyle.drawPanel(g, px, py, pw, ph, UiStyle.BORDER_GOLD);
+        int mx = input.mouseX();
+        int my = input.mouseY();
+        UiStyle.drawPanel(g, UiLayout.INV_X, UiLayout.INV_Y, UiLayout.INV_W, UiLayout.INV_H, UiStyle.BORDER_GOLD);
 
-        UiStyle.drawCenteredShadowText(g, "EQUIPMENT & INVENTORY", GameConfig.SCREEN_WIDTH / 2, py + 44, assets.uiBoldFont(), UiStyle.ACCENT_GOLD);
+        UiStyle.drawCenteredShadowText(g, "EQUIPMENT & INVENTORY", GameConfig.SCREEN_WIDTH / 2, UiLayout.INV_Y + 44, assets.uiBoldFont(), UiStyle.ACCENT_GOLD);
+        drawButton(g, UiLayout.INV_BTN_CLOSE, "Close [X]", UiLayout.INV_BTN_CLOSE.contains(mx, my), SMALL_FONT);
 
-        // Left: Live paperdoll + equipped slots
-        int leftX = px + 28;
-        int topY = py + 72;
+        // Left: Live paperdoll + stats
+        int leftX = UiLayout.INV_X + 28;
+        int topY = UiLayout.INV_Y + 72;
         g.setColor(UiStyle.PANEL_BG_LIGHT);
         g.fillRoundRect(leftX, topY, 210, 210, 12, 12);
         BufferedImage sheet = EntitySpawners.resolveAppearanceSheet(app, equip, assets);
         BufferedImage idle = PaperdollCompositor.extractFrame(sheet, Direction.DOWN, 0);
         g.drawImage(idle, leftX + 25, topY + 25, 160, 160, null);
 
-        // Stats box below preview
         g.setFont(BODY_FONT);
         int statY = topY + 240;
         UiStyle.drawShadowText(g, "Level " + stats.level + "   Gold: " + inv.gold + "g", leftX, statY, UiStyle.ACCENT_GOLD);
@@ -282,10 +270,10 @@ public final class ScreenRenderer {
         UiStyle.drawShadowText(g, "ATK: " + stats.effectiveAttack() + " (+" + stats.equipAttack + ")", leftX, statY + 80, UiStyle.TEXT_PRIMARY);
         UiStyle.drawShadowText(g, "DEF: " + stats.effectiveDefense() + " (+" + stats.equipDefense + ")", leftX, statY + 106, UiStyle.TEXT_PRIMARY);
 
-        // Middle: Equipment Slots
-        int eqX = leftX + 235;
+        // Middle: Equipped Slots
+        int eqX = UiLayout.INV_EQUIP_SLOTS[0].x;
         g.setFont(SUB_FONT);
-        UiStyle.drawShadowText(g, "Equipped Gear", eqX, topY + 20, session.inventoryInEquipmentPane ? UiStyle.ACCENT_GOLD : UiStyle.TEXT_PRIMARY);
+        UiStyle.drawShadowText(g, "Equipped (L-Click Unequip, R-Click Dye)", eqX, topY + 20, UiStyle.ACCENT_GOLD);
         EquipmentSlot[] visibleSlots = {
                 EquipmentSlot.BODY, EquipmentSlot.RIGHT_HAND, EquipmentSlot.LEFT_HAND,
                 EquipmentSlot.FEET, EquipmentSlot.HEAD, EquipmentSlot.LEGS
@@ -294,47 +282,45 @@ public final class ScreenRenderer {
         for (int i = 0; i < visibleSlots.length; i++) {
             EquipmentSlot slot = visibleSlots[i];
             ItemInstance item = equip.get(slot);
-            int ry = topY + 42 + i * 52;
-            boolean selected = session.inventoryInEquipmentPane && session.equipmentSlotCursor == i;
-            g.setColor(selected ? new Color(245, 205, 95, 50) : UiStyle.PANEL_BG_LIGHT);
-            g.fillRoundRect(eqX, ry, 280, 44, 8, 8);
-            g.setColor(selected ? UiStyle.ACCENT_GOLD : UiStyle.BORDER_MUTED);
-            g.drawRoundRect(eqX, ry, 280, 44, 8, 8);
+            Rectangle rect = UiLayout.INV_EQUIP_SLOTS[i];
+            boolean active = (session.inventoryInEquipmentPane && session.equipmentSlotCursor == i) || rect.contains(mx, my);
+            g.setColor(active ? new Color(245, 205, 95, 50) : UiStyle.PANEL_BG_LIGHT);
+            g.fillRoundRect(rect.x, rect.y, rect.width, rect.height, 8, 8);
+            g.setColor(active ? UiStyle.ACCENT_GOLD : UiStyle.BORDER_MUTED);
+            g.drawRoundRect(rect.x, rect.y, rect.width, rect.height, 8, 8);
             String text = slot.displayName() + ": " + (item != null ? item.definition().name() : "— Empty —");
-            UiStyle.drawShadowText(g, text, eqX + 12, ry + 27, item != null ? UiStyle.TEXT_PRIMARY : UiStyle.TEXT_MUTED);
+            UiStyle.drawShadowText(g, text, rect.x + 12, rect.y + 27, item != null ? UiStyle.TEXT_PRIMARY : UiStyle.TEXT_MUTED);
         }
 
         // Right: Backpack list
-        int bagX = eqX + 310;
-        int bagW = px + pw - bagX - 28;
+        int bagX = UiLayout.INV_BAG_SLOTS[0].x;
         g.setFont(SUB_FONT);
-        UiStyle.drawShadowText(g, "Backpack (" + inv.items.size() + "/" + inv.capacity + ")", bagX, topY + 20, !session.inventoryInEquipmentPane ? UiStyle.ACCENT_GOLD : UiStyle.TEXT_PRIMARY);
+        UiStyle.drawShadowText(g, "Backpack (" + inv.items.size() + "/" + inv.capacity + ") — Click to Equip/Use", bagX, topY + 20, UiStyle.ACCENT_GOLD);
 
         g.setFont(BODY_FONT);
-        int maxRows = Math.min(inv.items.size(), 9);
+        int maxRows = Math.min(inv.items.size(), UiLayout.INV_BAG_SLOTS.length);
         for (int i = 0; i < maxRows; i++) {
             ItemInstance item = inv.items.get(i);
-            int ry = topY + 42 + i * 48;
-            boolean selected = !session.inventoryInEquipmentPane && session.inventoryCursor == i;
-            g.setColor(selected ? new Color(245, 205, 95, 50) : UiStyle.PANEL_BG_LIGHT);
-            g.fillRoundRect(bagX, ry, bagW, 42, 8, 8);
-            g.setColor(selected ? UiStyle.ACCENT_GOLD : UiStyle.BORDER_MUTED);
-            g.drawRoundRect(bagX, ry, bagW, 42, 8, 8);
+            Rectangle rect = UiLayout.INV_BAG_SLOTS[i];
+            boolean active = (!session.inventoryInEquipmentPane && session.inventoryCursor == i) || rect.contains(mx, my);
+            g.setColor(active ? new Color(245, 205, 95, 50) : UiStyle.PANEL_BG_LIGHT);
+            g.fillRoundRect(rect.x, rect.y, rect.width, rect.height, 8, 8);
+            g.setColor(active ? UiStyle.ACCENT_GOLD : UiStyle.BORDER_MUTED);
+            g.drawRoundRect(rect.x, rect.y, rect.width, rect.height, 8, 8);
 
             BufferedImage icon = assets.getRawImage(item.definition().iconPath());
             if (icon != null) {
-                g.drawImage(icon, bagX + 8, ry + 5, 32, 32, null);
+                g.drawImage(icon, rect.x + 8, rect.y + 5, 32, 32, null);
             }
             String qty = item.quantity() > 1 ? " x" + item.quantity() : "";
-            UiStyle.drawShadowText(g, item.definition().name() + qty, bagX + 48, ry + 26, UiStyle.TEXT_PRIMARY);
+            UiStyle.drawShadowText(g, item.definition().name() + qty, rect.x + 48, rect.y + 26, UiStyle.TEXT_PRIMARY);
         }
 
-        // Footer controls
         UiStyle.drawCenteredShadowText(
                 g,
-                "[W/S] Select   •   [A/D] Switch Pane   •   [Enter] Equip / Unequip / Use   •   [C] Dye Equipped   •   [I / Esc] Close",
+                "Mouse: Left-Click Equip / Unequip / Use  •  Right-Click Equipped Slot to Dye  •  Keyboard: WASD + Enter + C",
                 GameConfig.SCREEN_WIDTH / 2,
-                py + ph - 26,
+                UiLayout.INV_Y + UiLayout.INV_H - 26,
                 SMALL_FONT,
                 UiStyle.TEXT_MUTED
         );
@@ -358,23 +344,46 @@ public final class ScreenRenderer {
         }
 
         g.setFont(SMALL_FONT);
-        UiStyle.drawShadowText(g, "Press [Enter] or [E] to continue...", x + w - 250, y + h - 22, UiStyle.TEXT_MUTED);
+        UiStyle.drawShadowText(g, "Click anywhere or press [Enter] to continue...", x + w - 290, y + h - 22, UiStyle.TEXT_MUTED);
     }
 
-    public void drawPauseOverlay(Graphics2D g, AssetManager assets) {
+    public void drawPauseOverlay(Graphics2D g, AssetManager assets, InputState input) {
         g.setColor(new Color(0, 0, 0, 150));
         g.fillRect(0, 0, GameConfig.SCREEN_WIDTH, GameConfig.SCREEN_HEIGHT);
         int cx = GameConfig.SCREEN_WIDTH / 2;
         UiStyle.drawCenteredShadowText(g, "PAUSED", cx, GameConfig.SCREEN_HEIGHT / 2 - 20, assets.titleFont(), UiStyle.ACCENT_GOLD);
-        UiStyle.drawCenteredShadowText(g, "Press [P] or [Esc] to Resume   •   [Backspace] Return to Title", cx, GameConfig.SCREEN_HEIGHT / 2 + 34, SUB_FONT, UiStyle.TEXT_PRIMARY);
+
+        int mx = input.mouseX();
+        int my = input.mouseY();
+        drawButton(g, UiLayout.PAUSE_BTN_RESUME, "Resume [P]", UiLayout.PAUSE_BTN_RESUME.contains(mx, my), SUB_FONT);
+        drawButton(g, UiLayout.PAUSE_BTN_TITLE, "Return to Title", UiLayout.PAUSE_BTN_TITLE.contains(mx, my), SUB_FONT);
     }
 
-    public void drawGameOverOverlay(Graphics2D g, AssetManager assets) {
+    public void drawGameOverOverlay(Graphics2D g, AssetManager assets, InputState input) {
         g.setColor(new Color(25, 0, 0, 175));
         g.fillRect(0, 0, GameConfig.SCREEN_WIDTH, GameConfig.SCREEN_HEIGHT);
         int cx = GameConfig.SCREEN_WIDTH / 2;
         UiStyle.drawCenteredShadowText(g, "YOU HAVE FALLEN", cx, GameConfig.SCREEN_HEIGHT / 2 - 20, assets.titleFont(), UiStyle.HP_RED);
-        UiStyle.drawCenteredShadowText(g, "Press [Enter] to Respawn   •   [Esc] Return to Title", cx, GameConfig.SCREEN_HEIGHT / 2 + 40, SUB_FONT, UiStyle.TEXT_PRIMARY);
+
+        int mx = input.mouseX();
+        int my = input.mouseY();
+        drawButton(g, UiLayout.GAMEOVER_BTN_RESPAWN, "Respawn [Enter]", UiLayout.GAMEOVER_BTN_RESPAWN.contains(mx, my), SUB_FONT);
+        drawButton(g, UiLayout.GAMEOVER_BTN_TITLE, "Return to Title", UiLayout.GAMEOVER_BTN_TITLE.contains(mx, my), SUB_FONT);
+    }
+
+    private static void drawButton(Graphics2D g, Rectangle rect, String label, boolean highlighted, Font font) {
+        g.setColor(highlighted ? new Color(245, 205, 95, 58) : UiStyle.PANEL_BG_LIGHT);
+        g.fillRoundRect(rect.x, rect.y, rect.width, rect.height, 10, 10);
+        g.setColor(highlighted ? UiStyle.ACCENT_GOLD : UiStyle.BORDER_MUTED);
+        g.drawRoundRect(rect.x, rect.y, rect.width, rect.height, 10, 10);
+        UiStyle.drawCenteredShadowText(
+                g,
+                label,
+                rect.x + rect.width / 2,
+                rect.y + rect.height / 2 + 6,
+                font,
+                highlighted ? UiStyle.ACCENT_GOLD : UiStyle.TEXT_PRIMARY
+        );
     }
 
     private static String colorLabel(int index) {

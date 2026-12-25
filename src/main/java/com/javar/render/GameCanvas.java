@@ -8,11 +8,13 @@ import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferStrategy;
 import java.util.function.Consumer;
 
 /**
- * Triple-buffered AWT {@link Canvas} providing tear-free active rendering and direct keyboard focus.
+ * Triple-buffered AWT {@link Canvas} providing tear-free active rendering and direct keyboard/mouse input.
  */
 public final class GameCanvas extends Canvas {
 
@@ -34,6 +36,26 @@ public final class GameCanvas extends Canvas {
                 input.onKeyReleased(e.getKeyCode());
             }
         });
+
+        MouseAdapter mouseAdapter = new MouseAdapter() {
+            @Override
+            public void mouseMoved(MouseEvent e) {
+                input.onMouseMoved(e.getX(), e.getY());
+            }
+
+            @Override
+            public void mouseDragged(MouseEvent e) {
+                input.onMouseMoved(e.getX(), e.getY());
+            }
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                requestFocusInWindow();
+                input.onMousePressed(e.getButton(), e.getX(), e.getY());
+            }
+        };
+        addMouseListener(mouseAdapter);
+        addMouseMotionListener(mouseAdapter);
     }
 
     public void renderFrame(Consumer<Graphics2D> painter) {

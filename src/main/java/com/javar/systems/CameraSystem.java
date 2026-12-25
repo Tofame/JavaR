@@ -41,15 +41,17 @@ public final class CameraSystem implements GameSystem {
         }
 
         if (camera.shakeTime > 0) {
-            camera.shakeTime = Math.max(0, camera.shakeTime - dt);
-            ThreadLocalRandom rng = ThreadLocalRandom.current();
-            double mag = camera.shakeMagnitude * (camera.shakeTime > 0 ? 1.0 : 0.0);
-            camera.shakeOffsetX = rng.nextDouble(-mag, mag);
-            camera.shakeOffsetY = rng.nextDouble(-mag, mag);
-            if (camera.shakeTime == 0) {
-                camera.shakeMagnitude = 0;
-                camera.shakeOffsetX = 0;
-                camera.shakeOffsetY = 0;
+            camera.shakeTime = Math.max(0.0, camera.shakeTime - dt);
+            if (camera.shakeTime > 0.0 && camera.shakeMagnitude > 0.0) {
+                ThreadLocalRandom rng = ThreadLocalRandom.current();
+                double mag = camera.shakeMagnitude;
+                camera.shakeOffsetX = rng.nextDouble(-mag, mag);
+                camera.shakeOffsetY = rng.nextDouble(-mag, mag);
+            } else {
+                camera.shakeTime = 0.0;
+                camera.shakeMagnitude = 0.0;
+                camera.shakeOffsetX = 0.0;
+                camera.shakeOffsetY = 0.0;
             }
         }
     }

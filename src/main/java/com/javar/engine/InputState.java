@@ -1,15 +1,24 @@
 package com.javar.engine;
 
+import java.awt.Point;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
 import java.util.BitSet;
 
 /**
- * Thread-safe keyboard input snapshot distinguishing held keys from single-tick edge presses.
+ * Thread-safe keyboard and mouse input snapshot distinguishing held state from single-tick edge events.
  */
 public final class InputState {
 
     private final BitSet held = new BitSet(512);
     private final BitSet justPressed = new BitSet(512);
+
+    private int mouseX = -1;
+    private int mouseY = -1;
+    private boolean leftClicked = false;
+    private boolean rightClicked = false;
+    private int clickX = -1;
+    private int clickY = -1;
 
     public synchronized void onKeyPressed(int keyCode) {
         if (keyCode < 0 || keyCode >= 512) {
@@ -28,13 +37,34 @@ public final class InputState {
         held.clear(keyCode);
     }
 
+    public synchronized void onMouseMoved(int x, int y) {
+        this.mouseX = x;
+        this.mouseY = y;
+    }
+
+    public synchronized void onMousePressed(int button, int x, int y) {
+        this.mouseX = x;
+        this.mouseY = y;
+        this.clickX = x;
+        this.clickY = y;
+        if (button == MouseEvent.BUTTON1) {
+            this.leftClicked = true;
+        } else if (button == MouseEvent.BUTTON3) {
+            this.rightClicked = true;
+        }
+    }
+
     public synchronized void clearAll() {
         held.clear();
         justPressed.clear();
+        leftClicked = false;
+        rightClicked = false;
     }
 
     public synchronized void clearJustPressed() {
         justPressed.clear();
+        leftClicked = false;
+        rightClicked = false;
     }
 
     public synchronized boolean isHeld(int keyCode) {
@@ -47,6 +77,30 @@ public final class InputState {
             return true;
         }
         return false;
+    }
+
+    public synchronized int mouseX() {
+        return mouseX;
+    }
+
+    public synchronized int mouseY() {
+        return mouseY;
+    }
+
+    public synchronized Point consumeLeftClick() {
+        if (!leftClicked) {
+            return null;
+        }
+        leftClicked = false;
+        return new Point(clickX, clickY);
+    }
+
+    public synchronized Point consumeRightClick() {
+        if (!rightClicked) {
+            return null;
+        }
+        rightClicked = false;
+        return new Point(clickX, clickY);
     }
 
     public synchronized boolean isMoveUp() {
